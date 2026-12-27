@@ -1,5 +1,5 @@
 // Adapter troubleshooting (Windows): the steps, and the box where the driver file goes, which fills in the commands.
-// The steps are README.md's "Adapter stopped working after a Windows update": change both together.
+// The steps are docs/INSTALL-WINDOWS.md's "Adapter stopped working after a Windows update": change both together.
 import {$, $$, esc, toast} from './arx.js';
 
 export const SEE = "Get-CimInstance Win32_PnPSignedDriver | Where-Object DeviceID -match 'VID_0BDA&PID_B812|VID_2357&PID_(0115|0116|012D|0138)' | Format-List DeviceName, DriverProviderName, DriverVersion, InfName";

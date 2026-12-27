@@ -193,7 +193,7 @@ without it). Every version needs its entry on top: `scripts/check-changelog.js` 
 
 ## Build
 
-See the README, *Build from source*. `scripts/build.sh` does the build again afterwards, test transmitters included.
+See [Build from source](BUILD.md). `scripts/build.sh` does the build again afterwards, test transmitters included.
 
 kepyur is a git submodule and is used unchanged; Windows differences live in `src/platform/` and the
 top-level `CMakeLists.txt`, and changes to it in `patches/`.

@@ -237,7 +237,7 @@ Quit), then start Play League again.
 ### No adapter listed
 - Check the Mac sees it:  → hold **Option** → **System Information…** → **USB**. The adapter shows as
   **802.11ac NIC** (or similar). If it isn't there, it's the cable, hub or port.
-- Only RTL8812BU adapters work (see the README). An RTL8812AU looks almost the same and doesn't.
+- Only RTL8812BU adapters work ([the list](HARDWARE.md)). An RTL8812AU looks almost the same and doesn't.
 - Unplug it, wait 5 seconds, plug it back in.
 
 ### Black picture, or "no packet within timeout" on the Log page

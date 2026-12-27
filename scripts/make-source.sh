@@ -3,7 +3,7 @@
 # the kepyur submodule (and its own submodules) checked out and patches/ already applied, so it builds without git: the
 # Mac and Linux installs start from it, and it is the source the release's PlayLeague.exe was built from.
 #   scripts/make-source.sh              also leaves the public tree in build/public-tree (without the submodule)
-# Run from a checkout where `git submodule update --init --recursive` and the patches (README.md) are done.
+# Run from a checkout where `git submodule update --init --recursive` and the patches (docs/BUILD.md) are done.
 # Files that are only for developing here (see PRIVATE) are left out, and it stops if anything personal is found.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
