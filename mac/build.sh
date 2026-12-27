@@ -58,7 +58,7 @@ say "   Homebrew: $(brew --prefix)"
 say "   installing / updating cmake ninja pkg-config libusb jpeg-turbo (a few minutes the first time)"
 brew install cmake ninja pkg-config libusb jpeg-turbo >>"$LOG" 2>&1 || fail "brew install (try: brew update && brew doctor)"
 BREW=$(brew --prefix)
-[ -f third_party/kepyur/native/CMakeLists.txt ] || fail "third_party/kepyur is missing: use the playleague-source-<version>.tar.gz from Releases, or clone with --recursive (docs/INSTALL-MAC.md)"
+[ -f third_party/kepyur/native/CMakeLists.txt ] || fail "third_party/kepyur is missing: use the playleague-source-<version>.tar.gz from Releases, or in a git checkout run: bash scripts/get-kepyur.sh (docs/INSTALL-MAC.md)"
 
 say "== 2/5 build (2-5 minutes)"
 TARGETS="PlayLeague"

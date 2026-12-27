@@ -55,12 +55,9 @@ download the file in a browser and unpack it from your Downloads folder.)
 ```bash
 sudo apt install git
 cd ~
-git clone --recursive https://github.com/scerstt/PlayLeague.git
+git clone https://github.com/scerstt/PlayLeague.git
 cd PlayLeague
-(cd third_party/kepyur && git apply ../../patches/kepyur-00*.patch)
-(cd third_party/kepyur/third_party/wifi-sdr && git fetch -q origin 9433c1fcd2052e2ec57e22eac63f133aed3b8262 && git checkout -q FETCH_HEAD && git apply ../../../../patches/wifi-sdr-000*.patch)
-(cd third_party/kepyur/third_party/wifi-sdr/external/devourer && git apply ../../../../../../patches/devourer-000*.patch)
-(cd third_party/kepyur/third_party/libusb && git apply ../../../../patches/libusb-0001-winusb-raw-io.patch)
+bash scripts/get-kepyur.sh
 ```
 
 ## 3. Install
@@ -195,7 +192,7 @@ On a 1–2 GB Pi, more swap helps: `sudo dphys-swapfile swapoff`, set `CONF_SWAP
 
 ### `BUILD FAILED`/`INSTALL FAILED: third_party/kepyur is missing`
 You downloaded GitHub's green **Code → Download ZIP** (or the automatic "Source code" archives). Those leave out
-kepyur. Use **`playleague-source-<version>.tar.gz`** from the release, or `git clone --recursive` (step 2).
+kepyur. Use **`playleague-source-<version>.tar.gz`** from the release, or `bash scripts/get-kepyur.sh` in a git checkout (step 2).
 
 ### `INSTALL FAILED: the service stopped`
 `journalctl -u play-league -n 50` says why. Common ones:

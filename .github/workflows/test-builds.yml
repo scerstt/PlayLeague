@@ -1,0 +1,116 @@
+# Builds Play League on macOS and Linux with the same scripts people install it with, then starts it, checks its pages,
+# decodes a simulated transmitter and closes it. The finished Mac app and pictures of the windows are kept 14 days.
+name: Test builds
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE', 'NOTICE.txt', 'installer/**']
+permissions:
+  contents: read
+concurrency:
+  group: test-builds-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ubuntu:
+    if: github.repository == 'scerstt/PlayLeague'
+    name: ${{ matrix.os }} (app window)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-22.04]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get kepyur
+        run: bash scripts/get-kepyur.sh
+      - name: Install (as in the guide)
+        run: bash linux/install.sh --sim
+      - name: Rules and timing tests
+        run: |
+          ninja -C build/linux league_test timing_test
+          build/linux/league_test | tail -3
+          build/linux/timing_test | tail -3
+      - name: The simulator, with video
+        run: |
+          mkdir -p rec shots && build/linux/gen_testsignal rec/sim_R1 --mhz 5658 --label R1 --frames 5
+          PICTURE=1 SHOT= bash scripts/smoke-test.sh build/linux/play-league-sim --headless --sim rec/sim_R1.cs16
+      - name: The installed app and its window
+        run: |
+          sudo apt-get install -y -qq xvfb imagemagick desktop-file-utils >/dev/null
+          desktop-file-validate /usr/share/applications/play-league.desktop
+          mkdir -p shots
+          SHOT=shots/${{ matrix.os }}.png xvfb-run -a -s "-screen 0 1440x900x24" bash scripts/smoke-test.sh /opt/play-league/play-league
+      - name: Uninstall
+        run: |
+          yes | bash /opt/play-league/uninstall.sh
+          test ! -e /opt/play-league/play-league
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "${{ matrix.os }}", path: "shots/\ninstall.log", retention-days: 14, if-no-files-found: ignore }
+
+  other-linux:
+    if: github.repository == 'scerstt/PlayLeague'
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Fedora, image: 'fedora:latest', prep: 'dnf install -y -q sudo git curl gawk diffutils findutils kmod systemd-udev procps-ng' }
+          - { name: Arch, image: 'archlinux:latest', prep: 'pacman -Syu --noconfirm --needed sudo git curl kmod procps-ng' }
+          - { name: Debian 12, image: 'debian:12', prep: 'apt-get update -qq && apt-get install -y -qq sudo git curl ca-certificates kmod udev procps' }
+    container: ${{ matrix.image }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: A normal user, as on a PC
+        run: |
+          ${{ matrix.prep }}
+          useradd -m tester
+          echo 'tester ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/tester
+      - uses: actions/checkout@v7
+      - name: Install (as in the guide)
+        run: |
+          chown -R tester "$PWD"
+          sudo -u tester bash -c 'bash scripts/get-kepyur.sh && bash linux/install.sh --sim'
+      - name: The simulator, with video, and the installed app
+        run: |
+          sudo -u tester bash -ec 'mkdir -p rec && build/linux/gen_testsignal rec/sim_R1 --mhz 5658 --label R1 --frames 5
+          PICTURE=1 bash scripts/smoke-test.sh build/linux/play-league-sim --headless --sim rec/sim_R1.cs16
+          bash scripts/smoke-test.sh /opt/play-league/play-league --headless'
+
+  mac:
+    if: github.repository == 'scerstt/PlayLeague'
+    name: Mac (Apple silicon)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get kepyur
+        run: bash scripts/get-kepyur.sh
+      - name: Build (as in the guide)
+        run: bash mac/build.sh --sim --install
+      - name: Rules and timing tests
+        run: |
+          ninja -C build/mac.noindex league_test timing_test
+          build/mac.noindex/league_test | tail -3
+          build/mac.noindex/timing_test | tail -3
+      - name: The simulator, with video, then the installed app
+        run: |
+          mkdir -p rec shots && build/mac.noindex/gen_testsignal rec/sim_R1 --mhz 5658 --label R1 --frames 5
+          OK=0
+          PICTURE=1 SHOT=shots/mac-sim.png QUIT="osascript -e 'tell application \"Play League Sim\" to quit'" bash scripts/smoke-test.sh \
+            "build/mac.noindex/apps/Play League Sim.app/Contents/MacOS/Play League Sim" --sim "$PWD/rec/sim_R1.cs16" || OK=1
+          SHOT=shots/mac.png QUIT="osascript -e 'tell application \"Play League\" to quit'" bash scripts/smoke-test.sh \
+            "/Applications/Play League.app/Contents/MacOS/Play League" || OK=1
+          sleep 3; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i "play league" && { echo "it crashed"; OK=1; }
+          otool -L "/Applications/Play League.app/Contents/MacOS/Play League" | grep -E "/opt/homebrew|/usr/local" && { echo "needs Homebrew to run"; OK=1; }
+          exit $OK
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: mac, path: "dist/*.dmg\nshots/\nbuild-mac.log", retention-days: 14, if-no-files-found: ignore }

@@ -102,12 +102,9 @@ Finder also works; it unpacks into Downloads. Then use that folder below.)
 
 ```bash
 cd ~
-git clone --recursive https://github.com/scerstt/PlayLeague.git
+git clone https://github.com/scerstt/PlayLeague.git
 cd PlayLeague
-(cd third_party/kepyur && git apply ../../patches/kepyur-00*.patch)
-(cd third_party/kepyur/third_party/wifi-sdr && git fetch -q origin 9433c1fcd2052e2ec57e22eac63f133aed3b8262 && git checkout -q FETCH_HEAD && git apply ../../../../patches/wifi-sdr-000*.patch)
-(cd third_party/kepyur/third_party/wifi-sdr/external/devourer && git apply ../../../../../../patches/devourer-000*.patch)
-(cd third_party/kepyur/third_party/libusb && git apply ../../../../patches/libusb-0001-winusb-raw-io.patch)
+bash scripts/get-kepyur.sh
 ```
 
 ## 5. Build
@@ -213,7 +210,7 @@ bash mac/build.sh --install
 ### `BUILD FAILED: third_party/kepyur is missing`
 You downloaded GitHub's green **Code → Download ZIP** (or the automatic "Source code" archives on the release
 page). Those leave out kepyur. Download **`playleague-source-<version>.tar.gz`** from the release instead, or use
-`git clone --recursive` (step 4).
+`bash scripts/get-kepyur.sh` in a git checkout (step 4).
 
 ### `bad interpreter: Operation not permitted` / `Permission denied` on a `.sh` file
 macOS quarantined the downloaded files. The build script clears this for its own folder; if you see it anyway:

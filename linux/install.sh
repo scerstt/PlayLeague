@@ -52,7 +52,7 @@ fail() {
   exit 1
 }
 DEST=/opt/play-league
-[ -f third_party/kepyur/native/CMakeLists.txt ] || fail "third_party/kepyur is missing: use the playleague-source-<version>.tar.gz from Releases, or clone with --recursive (docs/INSTALL-LINUX.md)"
+[ -f third_party/kepyur/native/CMakeLists.txt ] || fail "third_party/kepyur is missing: use the playleague-source-<version>.tar.gz from Releases, or in a git checkout run: bash scripts/get-kepyur.sh (docs/INSTALL-LINUX.md)"
 
 # a Raspberry Pi (headless service, its exact processor) or a PC (the app window)
 MODEL=$(tr -d '\0' < /proc/device-tree/model 2>/dev/null || echo "")
