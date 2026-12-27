@@ -427,14 +427,17 @@ export function printReport(title, html) {
 const laneOf = h => (h.heat.final ? 'final' : /^lower/i.test(h.heat.bracket_label) ? 'lower' : 'upper');
 // "Upper · Round 2 · Duel 1" -> "Duel 1" (the lane and round are the tree's headings); finals keep their name
 export const bracketCaption = h => h.heat.bracket_label.replace(/^(upper|lower)\s*·\s*round\s*\d+\s*·\s*/i, '') || h.heat.bracket_label;
-const roundOf = h => /round\s*(\d+)/i.exec(h.heat.bracket_label)?.[1];
+// a column's heading: "Semi-finals" or "Final" where its heats are called that, otherwise its number in its own lane
+// (only the duels have a round in their names, and it is the same number)
+const columnHead = (hs, n) => hs.some(h => /semi-final/i.test(h.heat.bracket_label)) ? 'Semi-finals' : hs.some(h => /final/i.test(h.heat.bracket_label)) ? 'Final' : `Round ${n}`;
 export function bracketTree(heats, card) {
   const rounds = [...new Set(heats.filter(h => laneOf(h) !== 'final').map(h => h.heat.round))].sort((a, b) => a - b);
   const lanes = ['upper', 'lower'].filter(l => heats.some(h => laneOf(h) === l));
   const named = lanes.length > 1;
   const col = (l, r) => {
-    const hs = heats.filter(h => laneOf(h) === l && h.heat.round === r), n = hs.map(roundOf).find(Boolean);
-    return `<div class="bt-colw"><div class="bt-col-h">${hs.length ? (n ? `Round ${n}` : 'Final') : ''}</div><div class="bt-col">${hs.map(card).join('')}</div></div>`;
+    const hs = heats.filter(h => laneOf(h) === l && h.heat.round === r);
+    const n = rounds.filter(x => x <= r && heats.some(h => laneOf(h) === l && h.heat.round === x)).length;
+    return `<div class="bt-colw"><div class="bt-col-h">${hs.length ? columnHead(hs, n) : ''}</div><div class="bt-col">${hs.map(card).join('')}</div></div>`;
   };
   return `<div class="bt"><svg class="bt-lines" aria-hidden="true"></svg>
     <div class="bt-lanes">${lanes.map(l => `<div class="bt-lane">${named ? `<div class="bt-lane-h">${l === 'upper' ? 'Upper bracket' : 'Lower bracket'}</div>` : ''}

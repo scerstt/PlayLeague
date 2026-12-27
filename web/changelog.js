@@ -23,6 +23,9 @@ export const SHIPPED = {
 };
 
 export const LOG = [
+  {v: '0.9.3.87', d: '2026-12-27', c: [
+    ['fixed', 'Brackets: the columns are headed Round 1, Round 2, Semi-finals and Final. In brackets of 4-pilot heats they all said Final.', 'league'],  // @league-line
+  ]},
   {v: '0.9.3.86', d: '2026-12-27', c: [
     ['new', 'Timing only: one adapter can time 4 pilots at once, on F1, F2, F3 and F4. Turn on Everyone on one adapter in Settings → Receivers, or on the phone page under More, and races of 2 to 4 pilots get channels that fit.', 'league'],  // @league-line
     ['fixed', 'Lap timing no longer misses every lap of a quad that is switched on after the gate has settled, or that changes channel. A quad parked in the start gate gets its start counted.', 'league'],  // @league-line
