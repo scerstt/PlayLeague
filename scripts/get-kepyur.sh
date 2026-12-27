@@ -2,6 +2,7 @@
 # A git checkout: fetch kepyur and the parts of it Play League builds with, and apply patches/. (The release's source
 # archive has all this in it already.) Smaller than clone --recursive, which also downloads ten reference Wi-Fi drivers.
 set -euo pipefail
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.autocrlf GIT_CONFIG_VALUE_0=false   # Unix line endings, on Windows too: the patches need them
 cd "$(dirname "$0")/.."
 P="$PWD/patches"
 sub() { git -C "$1" submodule update --init --quiet "${@:2}"; }

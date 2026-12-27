@@ -352,10 +352,9 @@ In an [MSYS2](https://www.msys2.org) **UCRT64** shell:
 
 ```bash
 git clone https://github.com/scerstt/PlayLeague.git && cd PlayLeague
+bash scripts/get-kepyur.sh        # kepyur, plus our changes to it (patches/README.md)
 scripts/setup-msys2.sh            # GCC, CMake, Ninja, libusb, webview, SQLite, NSIS and a MIPS assembler (once)
 scripts/build-libusb.sh           # libusb with WinUSB RAW_IO, needed for 40 MS/s (once; optional at 20 MS/s)
-# kepyur is used unchanged upstream plus the patches in patches/ (see patches/README.md):
-bash scripts/get-kepyur.sh
 export KEPYUR_MIPS_PREFIX=/opt/mipsel/bin/mipsel-linux-gnu-
 cmake -S . -B build/win -G Ninja
 cmake --build build/win

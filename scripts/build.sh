@@ -3,9 +3,7 @@
 # gen_testsignal.exe and kepyur's tools (build/win/kepyur/kp_replay, kp_live, kp_sim).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-git submodule update --init third_party/kepyur
-git -C third_party/kepyur submodule update --init third_party/wifi-sdr
-git -C third_party/kepyur/third_party/wifi-sdr submodule update --init external/devourer
+bash scripts/get-kepyur.sh
 export KEPYUR_MIPS_PREFIX=/opt/mipsel/bin/mipsel-linux-gnu-
 cmake -S . -B build/win -G Ninja
 ninja -C build/win
