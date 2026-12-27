@@ -7627,6 +7627,41 @@ int main(int argc_in, char **argv_in) {
   }
   node_apply();  // feed node mode: announce this PC; race PC: listen for nodes
 
+  // shut down: radios first (their decoder threads push into the feed store), then the server
+  auto shut_down = [] {
+    static bool done = false;  // (only ever called on this thread)
+    if (done) return;
+    done = true;
+    KillTimer(g_engine, kTimerStatus);
+    KillTimer(g_engine, kTimerTiming);
+    HWND e = g_engine;
+    g_engine = nullptr;  // HTTP threads stop calling in
+#ifdef _WIN32
+    DestroyWindow(e);
+#else
+    e->stop();
+#endif
+    if (g_app.usb_thread.joinable()) g_app.usb_thread.join();
+#ifdef _WIN32
+    g_lowlat.show(0, "");  // the low latency window
+#endif
+    for (int i = 1; i <= kMaxSlots; i++)
+      if (g_app.slots[i]) release(g_app.slots[i]->rx);
+    release(g_app.scanner);
+    g_rh.stop();  // @league-line
+    g_live.stop();  // the Trackside streams
+#ifdef _WIN32
+    g_vcam.stop();
+#endif
+    g_dvr.stop();  // finishes the open recordings
+    g_feeds.stop();
+  };
+#ifdef __APPLE__
+  // Quit in the Dock, logging out, or another app's request ends the program at once, without coming back from the
+  // window's loop below: shut down there too, or the radio threads run on into the exit and recordings stay unfinished
+  mac_on_terminate(shut_down);
+#endif
+
   // the window: the UI in WebView2 (its message loop also runs the engine window)
   int rc = 0;
 #ifdef __linux__
@@ -7753,30 +7788,7 @@ int main(int argc_in, char **argv_in) {
   }
 #endif  // the window
 
-  // shut down: radios first (their decoder threads push into the feed store), then the server
-  KillTimer(g_engine, kTimerStatus);
-  KillTimer(g_engine, kTimerTiming);
-  HWND e = g_engine;
-  g_engine = nullptr;  // HTTP threads stop calling in
-#ifdef _WIN32
-  DestroyWindow(e);
-#else
-  e->stop();
-#endif
-  if (g_app.usb_thread.joinable()) g_app.usb_thread.join();
-#ifdef _WIN32
-  g_lowlat.show(0, "");  // the low latency window
-#endif
-  for (int i = 1; i <= kMaxSlots; i++)
-    if (g_app.slots[i]) release(g_app.slots[i]->rx);
-  release(g_app.scanner);
-  g_rh.stop();  // @league-line
-  g_live.stop();  // the Trackside streams
-#ifdef _WIN32
-  g_vcam.stop();
-#endif
-  g_dvr.stop();  // finishes the open recordings
-  g_feeds.stop();
+  shut_down();
   // @league-begin
   if (g_restart) {  // a restore (Settings -> Backup): start again; the backup is put in place at the start
     g_store.close();

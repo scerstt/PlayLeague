@@ -10,6 +10,9 @@ void mac_window_setup(void *nswindow, const char *product);
 bool mac_toggle_fullscreen(void *nswindow);
 // A modal alert (before / without the window).
 void mac_alert(const std::string &title, const std::string &text);
+// Called on the main thread when macOS is about to end the program (Dock > Quit, logging out, an Apple event): the last
+// chance to stop things in order, as it exits right after.
+void mac_on_terminate(void (*fn)());
 // The page's alert() / confirm() / prompt() as macOS dialogs. WKWebView shows nothing for them unless its UI
 // delegate implements them, so confirm() answered "no" at once (nothing could be removed). wkwebview: w.widget().
 void mac_webview_dialogs(void *wkwebview);

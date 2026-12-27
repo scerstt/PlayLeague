@@ -46,6 +46,7 @@ for _ in $(seq 40); do kill -0 $P 2>/dev/null || break; sleep 0.5; done
 if kill -0 $P 2>/dev/null; then bad "it did not stop"; kill -KILL $P; fi
 wait $P
 RC=$?
+if [ "${PICTURE:-0}" = 1 ]; then grep -q "radio: closed" "$OUT" || bad "it ended without closing the adapters"; fi
 [ "$RC" = 0 ] && echo "ok: stopped cleanly" || bad "exit code $RC"
 [ "$FAILED" = 1 ] && { echo "---- its log"; tail -60 "$OUT"; }
 exit $FAILED

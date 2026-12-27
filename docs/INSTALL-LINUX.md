@@ -47,7 +47,7 @@ tar xzf playleague-source-$V.tar.gz
 cd playleague-source-$V
 ```
 
-(No `wget`? `sudo apt install wget`. If the second line prints no version, type it yourself, for example `V=0.9.3.85`. Or
+(No `wget`? `sudo apt install wget`. If the second line prints no version, type it yourself, for example `V=0.9.3.86`. Or
 download the file in a browser and unpack it from your Downloads folder.)
 
 **Or with git** (for developers):

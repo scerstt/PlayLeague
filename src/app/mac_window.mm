@@ -85,6 +85,13 @@ bool mac_toggle_fullscreen(void *nswindow) {
   return !was;
 }
 
+void mac_on_terminate(void (*fn)()) {
+  [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationWillTerminateNotification
+                                                  object:nil
+                                                   queue:nil  // at once, on the thread that posts it
+                                              usingBlock:^(NSNotification *) { fn(); }];
+}
+
 void mac_alert(const std::string &title, const std::string &text) {
   @autoreleasepool {
     [NSApplication sharedApplication];
