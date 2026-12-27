@@ -1,0 +1,10 @@
+# Shell scripts run on the Raspberry Pi and the Mac: always LF, even in a Windows checkout
+*.sh text eol=lf
+linux/** text eol=lf
+mac/build.sh text eol=lf
+# Patches are applied with git apply: keep them byte for byte
+*.patch -text
+*.command text eol=lf
+# Windows scripts: always CRLF (cmd can lose its place in a file with LF only)
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

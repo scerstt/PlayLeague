@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Replay</title>
+<link rel="stylesheet" href="/ui/arx.css">
+<style>
+  /* 1920 x 1080. One pilot: the picture 4:3 at the full height, centred. Two: side by side (960 x 720 each).
+     Three or four: two by two (720 x 540 each). --u is one "vh" of a single picture, so the labels scale with it. */
+  #box { --u: 1vh; }
+  #box.n2 { --u: .667vh; }
+  #box.n3, #box.n4 { --u: .5vh; }
+  .rpo-stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; gap: 0; }
+  #box.n1 .rpo-stage { height: 100vh; aspect-ratio: 4 / 3; max-width: 100vw; grid-template-columns: 1fr; }
+  #box.n2 .rpo-stage { width: 100vw; max-width: calc(100vh * 8 / 3); aspect-ratio: 8 / 3; grid-template-columns: 1fr 1fr; }
+  #box.n3 .rpo-stage, #box.n4 .rpo-stage { height: 100vh; aspect-ratio: 4 / 3; max-width: 100vw; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+  .rpo-frame { position: relative; overflow: hidden; background: #000; }
+  .rpo-frame video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; background: #000; }
+  .rpo-frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .rpo-frame .rpo-none { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-2); font: 500 calc(var(--u) * 3) var(--font); }
+  /* the race: over the whole stage, top left; the race clock top right */
+  .rpo-head { position: absolute; left: 3%; top: 3%; display: flex; flex-direction: column; align-items: flex-start; gap: 1vh; pointer-events: none; }
+  #box:not(.n1) .rpo-head { left: 1.5%; }
+  .rpo-badge { background: var(--bad); color: #fff; font: 700 3.4vh var(--font-display); letter-spacing: .12em; padding: .5vh 1.6vh;
+    border-radius: var(--r-sm); box-shadow: var(--shadow); }
+  /* the title on a dark fade so it reads on any picture */
+  .rpo-title { color: #fff; font: 600 3vh var(--font-display); text-shadow: 0 1px 4px #000; padding: .6vh 4vh .6vh 1.2vh; margin-left: -1.2vh;
+    background: linear-gradient(90deg, rgba(0, 0, 0, .72), rgba(0, 0, 0, .45) 65%, transparent); border-radius: var(--r-sm); }
+  .rpo-title:empty { display: none; }
+  .rpo-title small { display: block; font-size: .7em; color: #d4d4d8; font-weight: 500; }
+  .rpo-clock { position: absolute; right: 3%; top: 3%; background: var(--overlay); color: var(--text-2); border-radius: var(--r-sm); padding: .4vh 1.4vh;
+    font: 500 3vh var(--mono); font-variant-numeric: tabular-nums; box-shadow: var(--shadow); }
+  #box:not(.n1) .rpo-clock { right: 1.5%; }
+  .rpo-clock small { font: 600 1.8vh var(--font-display); letter-spacing: .08em; margin-right: 1vh; color: var(--text-3); }
+  .rpo-rate { position: absolute; right: 3%; bottom: 1%; color: var(--text-2); font: 600 2.6vh var(--font-display); text-shadow: 0 1px 4px #000; }
+  /* each picture: the lap being flown with its running time (one pilot: top right under the clock; more: bottom right) */
+  .rpo-times { position: absolute; right: 3%; top: calc(3% + 6vh); display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--u) * 1); }
+  #box:not(.n1) .rpo-times { top: auto; bottom: 3%; }
+  .rpo-lap { background: var(--overlay); color: #fff; border-radius: var(--r-sm); padding: calc(var(--u) * .8) calc(var(--u) * 1.8); box-shadow: var(--shadow);
+    text-align: right; min-width: calc(var(--u) * 26); }
+  .rpo-lap .k { font: 700 calc(var(--u) * 2.2) var(--font-display); letter-spacing: .1em; color: var(--accent); }
+  .rpo-lap .t { font: 600 calc(var(--u) * 6)/1.05 var(--mono); font-variant-numeric: tabular-nums; }
+  .rpo-lap .l { font: 500 calc(var(--u) * 2.2) var(--mono); color: var(--text-2); font-variant-numeric: tabular-nums; }
+  /* a lap just completed (or a voided pass just crossed), for a moment */
+  .rpo-flash { padding: calc(var(--u) * .8) calc(var(--u) * 1.8); border-radius: var(--r-sm); min-width: calc(var(--u) * 26); background: var(--overlay); color: #fff;
+    box-shadow: var(--shadow); text-align: right; opacity: 0; transition: opacity .25s; border: 2px solid var(--accent); }
+  .rpo-flash.on { opacity: 1; }
+  .rpo-flash.void { border-color: var(--bad); }
+  .rpo-flash .k { font: 700 calc(var(--u) * 2.2) var(--font-display); letter-spacing: .1em; color: var(--accent); }
+  .rpo-flash .t { font: 700 calc(var(--u) * 5)/1.05 var(--mono); font-variant-numeric: tabular-nums; }
+  .rpo-flash.void .k, .rpo-flash.void .t { color: var(--bad); }
+  #box:not(.n1) .rpo-flash { order: -1; }
+  /* the pilot: one picture, above the lap strip; more: bottom left */
+  .rpo-frame .bc-tag { bottom: 13%; font-size: calc(var(--u) * 5); }
+  #box:not(.n1) .rpo-frame .bc-tag { bottom: 3%; }
+  .rpo-frame .bc-tag .nm { padding: calc(var(--u) * .4) .5em calc(var(--u) * .4) calc(var(--u) * 2); }
+  .rpo-frame .bc-tag .ch { padding: calc(var(--u) * .4) calc(var(--u) * 2) calc(var(--u) * .4) 0; }
+  .rpo-dq { margin-left: 1vh; background: var(--bad); color: #fff; padding: 0 1.4vh; display: grid; place-items: center; font-weight: 700; }
+  /* one pilot: every lap of the race along the bottom, on a dark fade */
+  .rpo-strip { position: absolute; left: 0; right: 0; bottom: 0; padding: 3vh 3% 3.5%; display: flex; gap: .8vh; flex-wrap: nowrap; overflow: hidden;
+    background: linear-gradient(0deg, rgba(0, 0, 0, .6), transparent); }
+  #box:not(.n1) .rpo-strip { display: none; }
+  .rpo-chip { flex: 0 0 auto; background: var(--overlay); color: #fff; border-radius: var(--r-sm); padding: .5vh 1.2vh; box-shadow: var(--shadow);
+    font: 600 2.4vh var(--mono); font-variant-numeric: tabular-nums; border: 2px solid transparent; transition: opacity .2s, border-color .2s; }
+  .rpo-chip b { font: 700 1.8vh var(--font-display); letter-spacing: .06em; color: var(--text-3); margin-right: .8vh; }
+  .rpo-chip.ahead { opacity: .45; }
+  .rpo-chip.now { border-color: var(--accent); }
+  .rpo-chip.now b { color: var(--accent); }
+  .rpo-chip.void { color: var(--bad); text-decoration: line-through; text-decoration-thickness: 2px; }
+  .rpo-chip.void b { color: #fff; background: var(--bad); padding: 0 .6vh; border-radius: 3px; text-decoration: none; display: inline-block; }
+  .hidden-x { display: none !important; }
+</style>
+</head>
+<!-- OBS Browser Source, 1920 x 1080: the replay the Replay page is showing (its "OBS" switch on), the pilots picked
+     there: one (4:3 at full height), two side by side, or up to four in a grid. REPLAY badge, the race, the race clock;
+     on each picture the lap being flown with its running time and each lap's time as it is completed; one pilot:
+     every lap along the bottom (voided ones struck out). Empty otherwise. When the Replay page goes away (closed, or
+     left), the source stops and lets its videos go. -->
+<body class="broadcast">
+<div class="bc-pilot hidden" id="box">
+  <div class="rpo-stage" id="stage"></div>
+  <div class="rpo-head" id="head"><div class="rpo-badge">REPLAY</div><div class="rpo-title" id="title"></div></div>
+  <div class="rpo-clock" id="clockbox"><small>RACE</small><span id="clock"></span></div>
+  <div class="rpo-rate" id="rate"></div>
+</div>
+<div id="vids" hidden></div>
+<script type="module">
+import {$, get, clock, every, events, demo, esc} from '/ui/arx.js';
+let st = {on: false}, lastT = null, fresh = 0, lastAt = 0;
+const STALE_MS = 90000;  // no word from the Replay page for this long (it was closed): stop, and let the videos go
+// one video per footage file of the race (every pilot's), loaded ahead and kept near the replay's moment while
+// hidden: switching the replay on, or to another pilot, shows a picture that is already there
+const vids = new Map();  // url -> <video>
+const tiles = new Map();  // slot -> {el, laps, onScreen, waitSince, flashUntil}
+function vid(url, again) {
+  let x = vids.get(url);
+  if (x && !again) return x;
+  const n = x ? x.reloads + 1 : 0;
+  x = document.createElement('video');
+  Object.assign(x, {muted: true, playsInline: true, preload: 'auto', reloads: n, loadedAt: Date.now(), ready: false, failed: 0});
+  x.addEventListener('loadedmetadata', () => { x.ready = true; apply(); }, {once: true});
+  x.addEventListener('seeked', () => apply());
+  // a load that failed (the file busy, a dropped connection): asked for again a moment later, not left black
+  x.addEventListener('error', () => { if (vids.get(url) === x) setTimeout(() => { if (vids.get(url) === x) { vid(url, true); apply(); } }, 1000); }, {once: true});
+  x.src = url + (n ? `?r=${n}` : '');
+  $('#vids').append(x);
+  vids.set(url, x);  // a reload replaces the one before once it has its picture (that one stays on screen until then)
+  return x;
+}
+// a file still being recorded is only as long as it was when it was loaded (the browser takes that as its
+// size): a moment recorded after that needs the file asked for again
+const stale = (x, s, epoch) => x.ready && x.loadedAt < (s.end_ms || Infinity) && epoch > x.loadedAt - 1500 && Date.now() - x.loadedAt > 2000;
+const hasPicture = x => x.ready && x.readyState >= 2 && !x.seeking;
+const playingNow = () => st.playing && !(st.end_rt && rawRt() >= st.end_rt);
+const rawRt = () => st.rt + (st.playing ? (Date.now() - st.at) / 1000 * (st.rate || 1) : 0);
+// the replay stops by itself at the end of the race (the Replay page pauses there too)
+const rtNow = () => st.end_rt ? Math.min(rawRt(), Math.max(st.rt, st.end_rt)) : rawRt();
+const fmt = s => (s < 60 ? s.toFixed(2) : clock(s));
+// the pilots on the picture: `pilots` (the Replay page now), or the one `slot` (before 0.9.3.11)
+const onAir = () => (st.pilots?.length ? st.pilots : st.slot ? [{slot: st.slot, name: st.name, channel: st.channel, status: st.status, passes: st.passes}] : []).slice(0, 4);
+// a pilot's passes in order: the holeshot, then each counted lap with its time; a voided pass stays in place, struck out
+function build(passes) {
+  const laps = [];
+  let prev = null, n = 0;
+  for (const q of [...(passes || [])].sort((a, b) => a.t - b.t)) {
+    if (q.removed) { laps.push({t: q.t, void: true, label: 'VOID', time: prev != null ? q.t - prev : null}); continue; }
+    laps.push(prev == null ? {t: q.t, label: 'HS', time: null} : {t: q.t, label: `L${++n}`, n, time: q.t - prev});
+    prev = q.t;
+  }
+  return laps;
+}
+// the pictures: one tile per pilot on air, made once and kept (their videos move in and out)
+function layout() {
+  const ps = onAir(), key = ps.map(p => p.slot).join(',');
+  const box = $('#box');
+  box.className = `bc-pilot n${Math.max(1, ps.length)}${st.on ? '' : ' hidden'}`;
+  if ($('#stage').dataset.k !== key) {
+    $('#stage').dataset.k = key;
+    tiles.clear();
+    $('#stage').innerHTML = ps.map(p => `<div class="rpo-frame" data-slot="${p.slot}"><div class="rpo-none hidden">No footage at this moment</div>
+        <canvas class="hidden"></canvas>
+        <div class="rpo-times"><div class="rpo-lap"><div class="k"></div><div class="t"></div><div class="l"></div></div>
+          <div class="rpo-flash"><div class="k"></div><div class="t"></div></div></div>
+        <div class="bc-tag"><span class="nm"></span><span class="ch"></span><span class="rpo-dq hidden">DQ</span></div>
+        <div class="rpo-strip"></div></div>`).join('');
+    for (const p of ps) tiles.set(p.slot, {el: $(`.rpo-frame[data-slot="${p.slot}"]`), laps: [], onScreen: null, waitSince: 0, flashUntil: 0});
+  }
+  const sh = st.show || {};  // what the Replay page has switched on (laps along the bottom, the timing, the pilot's name tag)
+  for (const p of ps) {
+    const tl = tiles.get(p.slot);
+    tl.laps = build(p.passes);
+    $('.nm', tl.el).textContent = p.name || '';
+    $('.ch', tl.el).textContent = p.channel || '';
+    $('.rpo-dq', tl.el).classList.toggle('hidden', p.status !== 'dq');
+    $('.rpo-strip', tl.el).classList.toggle('hidden-x', sh.laps === false);
+    $('.rpo-times', tl.el).classList.toggle('hidden-x', sh.timer === false);
+    $('.bc-tag', tl.el).classList.toggle('hidden-x', sh.name === false);
+    $('canvas', tl.el).classList.toggle('hidden', !st.demo);
+  }
+  $('#clockbox').classList.toggle('hidden-x', sh.timer === false);
+  $('#title').innerHTML = st.title || st.event ? `${esc(st.title || '')}<small>${esc(st.event || '')}</small>` : '';
+  $('#rate').textContent = st.rate && st.rate !== 1 ? `${st.rate}× speed` : '';
+}
+function apply() {
+  layout();
+  const segs = st.segs || [], keep = new Set(segs.map(x => x.url));
+  for (const url of [...vids.keys()]) if (!keep.has(url)) vids.delete(url);  // another race, or the page gone (dropped below)
+  const epoch = st.start_ms + rtNow() * 1000, live = new Set(), want = new Map();  // slot on air -> its video at this moment
+  const playing = playingNow();
+  for (const slot of new Set(segs.map(x => x.slot ?? st.slot))) {
+    const s = segs.find(x => (x.slot ?? st.slot) === slot && epoch >= x.start_ms - 200 && (!x.end_ms || epoch <= x.end_ms + 200));
+    if (!s) continue;
+    let v = vid(s.url);
+    if (stale(v, s, epoch)) v = vid(s.url, true);
+    const at = Math.max(0, (epoch - s.start_ms) / 1000), shown = tiles.has(slot) && !st.demo;
+    live.add(v);
+    if (shown) want.set(slot, v);
+    if (!v.ready) continue;
+    if (shown && st.on) {
+      v.playbackRate = st.rate || 1;
+      // paused: the exact frame the Replay page shows (a frame is 1/60 s); playing: only correct real drift
+      if (Math.abs(v.currentTime - at) > (playing ? 0.15 : 0.008)) v.currentTime = at;
+      if (playing && v.paused) v.play().catch(() => {});
+      if (!playing && !v.paused) v.pause();
+    } else {  // waiting in the wings: paused near the moment (to the frame once it goes on air), the data buffered
+      if (!v.paused) v.pause();
+      if (Math.abs(v.currentTime - at) > (shown ? 0.008 : 1.5)) v.currentTime = at;
+    }
+  }
+  // what each tile shows: its video once it has its picture; until then the one before, for up to 3 s
+  const inUse = new Set(vids.values());
+  for (const [slot, tl] of tiles) {
+    const w = want.get(slot);
+    if (!w) tl.onScreen = null, tl.waitSince = 0;
+    else if (hasPicture(w)) tl.onScreen = w, tl.waitSince = 0;
+    else if (tl.onScreen !== w) { tl.waitSince ||= Date.now(); if (Date.now() - tl.waitSince > 3000) tl.onScreen = null; }
+    if (tl.onScreen) inUse.add(tl.onScreen);
+    $('.rpo-none', tl.el).classList.toggle('hidden', !!w || !!st.demo || !(st.segs || []).length);
+    const v = tl.onScreen && st.on && !st.demo ? tl.onScreen : null;
+    const cur = tl.el.querySelector('video');
+    if (cur !== v) { if (cur) $('#vids').append(cur); if (v) tl.el.prepend(v); }
+  }
+  for (const x of [...document.querySelectorAll('video')]) {
+    if (!inUse.has(x)) { x.pause(); x.removeAttribute('src'); x.load(); x.remove(); continue; }  // replaced, or another race's
+    if (!live.has(x) && !x.paused && ![...tiles.values()].some(t => t.onScreen === x)) x.pause();
+  }
+}
+// every screen refresh: the clocks, which lap each pilot is flying, the strip, and a flash as a pass is crossed
+function draw(t) {
+  $('#clock').textContent = (t < 0 ? '−' : '') + clock(Math.abs(t));
+  for (const tl of tiles.values()) {
+    const laps = tl.laps, counted = laps.filter(x => !x.void), done = counted.filter(x => x.t <= t);
+    const q = s => $(s, tl.el);
+    if (!done.length) {
+      q('.rpo-lap .k').textContent = 'TO THE START GATE';
+      q('.rpo-lap .t').textContent = t < 0 ? '–' : fmt(t);
+      q('.rpo-lap .l').textContent = '';
+    } else {
+      const last = done[done.length - 1];
+      q('.rpo-lap .k').textContent = `LAP ${done.length}`;
+      q('.rpo-lap .t').textContent = fmt(Math.max(0, t - last.t));
+      q('.rpo-lap .l').textContent = done.length >= 2 && last.time != null ? `last ${fmt(last.time)}` : 'after the holeshot';
+    }
+    // the strip: done, the lap in progress (the next counted pass), still to come
+    const next = counted.find(x => x.t > t);
+    const html = laps.map(x => `<div class="rpo-chip${x.void ? ' void' : ''}${x.t > t ? ' ahead' : ''}${x === next ? ' now' : ''}">
+        <b>${x.label}</b>${x.time != null ? fmt(x.time) : fmt(x.t)}</div>`).join('');
+    const strip = q('.rpo-strip');
+    if (strip.dataset.h !== html) { strip.dataset.h = html; strip.innerHTML = html; }
+    // crossing a pass while playing forward: its lap time (or VOID) for 2.5 s
+    const fl = q('.rpo-flash');
+    if (lastT != null && t > lastT && t - lastT < 1) {
+      const crossed = laps.find(x => x.t > lastT && x.t <= t);
+      if (crossed && crossed.label !== 'HS') {
+        fl.className = 'rpo-flash on' + (crossed.void ? ' void' : '');
+        $('.k', fl).textContent = crossed.void ? 'VOIDED' : `LAP ${crossed.n}`;
+        $('.t', fl).textContent = crossed.time != null ? fmt(crossed.time) : '';
+        tl.flashUntil = performance.now() + 2500;
+      }
+    }
+    if (tl.flashUntil && performance.now() > tl.flashUntil) { fl.className = 'rpo-flash'; tl.flashUntil = 0; }
+  }
+  lastT = t;
+}
+async function load() {
+  const next = await get('/api/replay');
+  if (st.on && next.on && (next.at || 0) < (st.at || 0)) return;  // an older answer arriving late: keep the newer one
+  // the Replay page sends its state every second while it is open: when that stops for long, it is gone
+  if ((next.at || 0) !== lastAt) lastAt = next.at || 0, fresh = Date.now();
+  st = fresh && Date.now() - fresh > STALE_MS ? {on: false} : next;
+  apply();
+}
+every(1000, load);
+events(e => { if (e.type === 'replay') load().catch(() => {}); });
+(function tick() {
+  if (st.on) draw(rtNow());
+  if (st.on && st.demo) for (const [slot, tl] of tiles) demo.draw($('canvas', tl.el), slot, rtNow(), {label: 'DEMO FOOTAGE'});
+  requestAnimationFrame(tick);
+})();
+every(400, () => { if (playingNow()) apply(); });  // hidden too: the waiting pictures follow the replay
+</script>
+</body>
+</html>

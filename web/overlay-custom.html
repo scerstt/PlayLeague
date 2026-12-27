@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Custom layout</title>
+<link rel="stylesheet" href="/ui/arx.css">
+<link rel="stylesheet" href="/ui/result-table.css">
+<link rel="stylesheet" href="/ui/bracket-card.css">
+<link rel="stylesheet" href="/ui/overlay-kit.css">
+<style>
+  .lk-msg { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 2vh 3vw; border-radius: 1vh; background: rgba(24, 24, 27, .9); color: #fff;
+    font: 500 2.4vh "Segoe UI", sans-serif; text-align: center; }
+</style>
+</head>
+<!-- OBS Browser Source (1920 x 1080): a layout made in the layout editor (/overlay/editor).
+     ?layout=ID   the saved layout (or preset-grid, preset-auto, preset-blank)
+     Saving the layout in the editor updates every source showing it at once.
+     (?edit=1: inside the editor, which sends the layout being edited and the scene to show) -->
+<body class="broadcast">
+<div class="lk-stage" id="stage"></div>
+<div class="lk-msg hidden" id="msg"></div>
+<script type="module">
+import {get, every, events, demo} from '/ui/arx.js';
+import {stage, loadLayout, normalize} from '/ui/overlay-kit.js';
+const q = new URLSearchParams(location.search), id = q.get('layout') || 'preset-grid', EDIT = q.get('edit') === '1';
+const msg = t => { const m = document.getElementById('msg'); m.textContent = t || ''; m.classList.toggle('hidden', !t); };
+let force = null;
+const S = stage(document.getElementById('stage'), {force: () => force, demo: () => demo.active(),
+  onScene: s => { if (EDIT) parent.postMessage({lk: 'scene', scene: s}, location.origin); }});
+let st = {flow: {phase: 'idle'}, race: {pilots: []}, slots: [], state: null, ev: null}, evAt = 0, ready = false;
+
+async function load(full) {
+  const [flow, race, slots] = await Promise.all([get('/api/flow'), get('/api/race'), get('/api/slots')]);
+  st.flow = flow; st.race = race; st.slots = slots;
+  if (full || !st.state || performance.now() - evAt > (S.scene === 'bracket' ? 2000 : 5000)) {
+    st.state = await get('/api/state');
+    const h = st.state.heat;
+    st.ev = h ? await get(`/api/events/${h.event_id}`) : null;
+    evAt = performance.now();
+  }
+  if (ready) S.render(st, performance.now(), force);
+}
+async function loadIt() {
+  try {
+    const L = await loadLayout(id);
+    if (!L) { msg(`No layout "${id}": make one in the layout editor (OBS page → Layout editor)`); return; }
+    msg('');
+    S.set(L);
+    ready = true;
+    S.render(st, performance.now(), force);
+  } catch { setTimeout(loadIt, 2000); }  // the app restarting
+}
+if (EDIT) {
+  addEventListener('message', e => {
+    if (e.origin !== location.origin || !e.data?.lk) return;
+    const d = e.data;
+    if (d.lk === 'layout') { S.set(normalize(d.layout)); ready = true; }
+    if (d.lk === 'scene') { force = d.scene || null; demo.hold(d.demoAt ?? null); }
+    if (ready) S.render(st, performance.now(), force);
+  });
+  parent.postMessage({lk: 'hello'}, location.origin);
+} else loadIt();
+every(250, () => load(false));
+(function tick() { S.tick(); requestAnimationFrame(tick); })();
+addEventListener('resize', () => S.resize());
+events(e => {
+  if (e.type === 'layout') { if (!EDIT && e.id === id) loadIt(); return; }
+  S.event(e);
+  load(['heat', 'league', 'flow', 'casual'].includes(e.type)).catch(() => {});
+});
+</script>
+</body>
+</html>

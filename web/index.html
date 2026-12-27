@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play League</title><!-- @league-line -->
+<!-- @rx: <title>Play RX</title> -->
+<link rel="stylesheet" href="/ui/arx.css">
+<link rel="stylesheet" href="/ui/result-table.css"><!-- @league-line -->
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" id="brand-mark">PL</span><span id="brand-name">Play League</span><a class="brand-ver" id="brand-ver" href="#/news" title="What's new in each version"></a></div>
+    <span id="sim-pill" class="pill pill-accent plain hidden">SIMULATED</span>
+    <div class="rec-note hidden" id="rec-note" role="status"><i class="rec-dot"></i><div class="rec-note-t"><b></b><span class="long"></span><span class="short"></span></div>
+      <button class="btn btn-sm" data-n="stop"></button><button class="btn btn-sm btn-primary" data-n="ok">OK</button></div>
+    <div class="spacer"></div>
+    <!-- @league-begin -->
+    <a id="heat-label" class="btn btn-sm heat-label league-only hidden" href="#/events" title="Open race control for this event"></a>
+    <span id="race-pill" class="pill league-only">No race</span>
+    <span id="race-clock" class="race-clock league-only">0:00.0</span>
+    <a id="race-live" class="btn btn-bad race-live league-only hidden" href="#/race" title="Open the race"></a>
+    <button id="race-start" class="btn btn-good league-only">Start race</button>
+    <button id="race-stop" class="btn btn-bad league-only">Stop</button>
+    <!-- @league-end -->
+    <button id="obs-src" class="btn obs-src"><i class="obs-dot"></i>OBS on</button>
+    <button id="fullscreen" class="btn btn-ghost btn-icon" title="Full screen video (F11)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    </button>
+  </header>
+  <nav class="sidebar" id="nav">
+    <!-- @league-begin -->
+    <a class="nav-item league-only" data-view="dash" href="#/dash">
+      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>Dashboard</a>
+    <!-- @league-end -->
+    <!-- @league-begin -->
+    <a class="nav-item league-only" data-view="race" href="#/race">
+      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>Race</a>
+    <!-- @league-end -->
+    <a class="nav-item" data-view="live" href="#/live">
+      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></svg>Live</a>
+    <!-- @league-begin -->
+    <a class="nav-item league-only" data-view="events" href="#/events">
+      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Events</a>
+    <!-- @league-end -->
+    <!-- @league-begin -->
+    <a class="nav-item league-only" data-view="leagues" href="#/leagues">
+      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg>Leagues</a>
+    <!-- @league-end -->
+    <div class="nav-sep"></div>
+    <!-- @league-begin -->
+    <a class="nav-item league-only" data-view="roster" href="#/roster">
+      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/></svg>Pilots</a>
+    <!-- @league-end -->
+    <a class="nav-item" data-view="pilots" href="#/pilots">
+      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.9 2.6 2.6 3 5.2"/></svg><span id="nav-pilots">Slots</span></a>
+    <!-- @league-begin -->
+    <a class="nav-item league-only" data-view="timing" href="#/timing">
+      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17l4-6 4 3 4-9 6 12"/></svg>Timing</a>
+    <!-- @league-end -->
+    <div class="nav-sep"></div>
+    <a class="nav-item" data-view="obs" href="#/obs">
+      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/><circle cx="12" cy="11" r="2.5"/></svg>OBS</a>
+    <!-- @league-begin -->
+    <a class="nav-item league-only" data-view="replay" href="#/replay">
+      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M10 9l5 3-5 3z"/></svg>Replay</a>
+    <!-- @league-end -->
+    <div class="nav-sep"></div>
+    <a class="nav-item" data-view="node" href="#/node">
+      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="8" height="6" rx="1"/><rect x="13" y="14" width="8" height="6" rx="1"/><path d="M7 10v4h10M17 14v-4h-3"/></svg>Feed node</a>
+    <a class="nav-item" data-view="adapters" href="#/adapters">
+      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v7M8 6l4-3 4 3M7 10h10v5a5 5 0 0 1-10 0z"/></svg>Adapters &amp; scan</a>
+    <a class="nav-item" data-view="analyser" href="#/analyser">
+      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20v-5M8 20V10M12 20V4M16 20v-8M20 20v-3"/></svg>Analyser</a>
+    <a class="nav-item" data-view="settings" href="#/settings">
+      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Settings</a>
+    <a class="nav-item" data-view="log" href="#/log">
+      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Log</a>
+    <a class="nav-item" data-view="news" href="#/news">
+      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4z"/><path d="M19 17v4M17 19h4"/></svg>What's new</a>
+    <div class="nav-sep"></div>
+    <a class="nav-item" id="nav-discord" href="https://discord.gg/CyraVUs38j" target="_blank" rel="noopener" title="Join the Discord: help, news, ideas (opens in your browser)">
+      <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></svg>Discord</a>
+    <div class="sidebar-foot" id="foot"></div>
+  </nav>
+  <div class="main-col">
+    <div id="drv-warn" class="drv-banner hidden" role="alert"></div>
+    <main class="main" id="view"></main>
+  </div>
+</div>
+<script type="module" src="/ui/app.js"></script>
+</body>
+</html>

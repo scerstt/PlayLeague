@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Leaderboard overlay</title>
+<link rel="stylesheet" href="/ui/arx.css">
+<style>
+  .bc-board { max-width: 46vw; }
+  .bc-row.board { grid-template-columns: 5.5vh 1fr 14vh 14vh; }
+  .bc-sub { font: 500 2vh var(--font); color: var(--text-2); text-shadow: 0 1px 4px rgba(0, 0, 0, .6); margin-left: 1vw; }
+</style>
+</head>
+<!-- OBS Browser Source (1920 x 1080, transparent): a leaderboard.
+       /overlay/board?event=N    the event's qualifying ranking (fastest 3 consecutive laps)
+       /overlay/board?league=N   the league table (points)
+       ?event=current / ?league=current   follow the loaded heat's event (or its league)
+     ?top=N shows the first N (default 10). Updates as results are confirmed. -->
+<body class="broadcast">
+<div class="bc-board">
+  <div class="bc-head"><span class="bc-title" id="title">Leaderboard</span><span class="bc-sub" id="sub"></span></div>
+  <div id="rows"></div>
+</div>
+<script type="module">
+import {$, esc, get, secs, every, events, currentEvent} from '/ui/arx.js';
+const q = new URLSearchParams(location.search), evParam = q.get('event'), lgParam = q.get('league'), top = Number(q.get('top')) || 10;
+const row = (pos, name, sub, a, al, b, bl) => `<div class="bc-row board p${pos}">
+  <span class="bc-pos">${pos}</span><span class="bc-name">${esc(name)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>
+  <span class="bc-cell"><small>${al}</small>${a}</span><span class="bc-cell"><small>${bl}</small>${b}</span></div>`;
+async function draw() {
+  // "current": follow the loaded heat's event (?event=current) or that event's league (?league=current)
+  const cur = evParam === 'current' || lgParam === 'current' ? await currentEvent() : {};
+  const ev = evParam === 'current' ? cur.event : evParam, lg = lgParam === 'current' ? cur.league : lgParam;
+  if (!ev && !lg && (evParam || lgParam)) { $('#title').textContent = 'No event loaded yet'; $('#rows').innerHTML = ''; return; }
+  if (lg) {
+    const L = await get(`/api/leagues/${lg}`);
+    $('#title').textContent = L.league.name;
+    $('#sub').textContent = L.league.season || '';
+    $('#rows').innerHTML = L.standings.slice(0, top).map(p => row(p.position, p.name, p.callsign, p.wins, 'wins', `<b>${p.points}</b>`, 'points')).join('');
+  } else if (ev) {
+    const E = await get(`/api/events/${ev}`);
+    $('#title').textContent = E.event.name;
+    $('#sub').textContent = 'Qualifying';
+    if (E.event.format === 'round_robin') {  // round robin: points
+      $('#sub').textContent = 'Round robin';
+      $('#rows').innerHTML = E.rr.slice(0, top).map(p => row(p.position, p.name, p.callsign, p.wins, 'wins', `<b>${p.points}</b>`, 'points')).join('');
+      return;
+    }
+    $('#rows').innerHTML = E.ranking.filter(p => p.races).slice(0, top)
+      .map((p, i) => row(i + 1, p.name, p.callsign, secs(p.best_s || 0), 'best lap', secs(p.best3_s || 0), 'best 3 laps')).join('');
+  } else {
+    $('#title').textContent = 'Add ?event=N or ?league=N to the URL';
+  }
+}
+every(5000, draw);              // the fallback
+events(e => { if (e.type === 'league' || e.type === 'result') draw().catch(() => {}); });  // at once on a confirmed result
+</script>
+</body>
+</html>

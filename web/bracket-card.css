@@ -1,0 +1,27 @@
+/* the mains bracket tree on OBS sources (bracket-card.js): the Bracket overlay and the Race day sources.
+   Solid boxes and bright text: the bracket has to read over any scene, not only a dimmed one. */
+.bk { display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.bk .bt { transform-origin: center center; }
+.bk .bt-colw { width: 250px; }
+.bk .bt-lane-h, .bk .bt-col-h { color: rgba(255, 255, 255, .9); font-size: 15px; text-shadow: 0 1px 4px rgba(0, 0, 0, .85); }
+.bk .bt-col-h { height: 22px; }
+.bk .bt-lane + .bt-lane { border-top-color: rgba(255, 255, 255, .22); }
+.bk .bt-lines path { stroke: rgba(255, 255, 255, .55); stroke-width: 2; }
+.bk .bt-lines path.lit { stroke: rgb(245, 179, 1); }
+.bk-title { font: 600 14px var(--font); color: rgba(255, 255, 255, .9); padding: 0 2px 5px; display: flex; gap: 10px; text-shadow: 0 1px 4px rgba(0, 0, 0, .85); }
+.bk-heat .bt-box { background: rgb(24, 24, 27); border: 1px solid rgba(255, 255, 255, .16); border-radius: var(--r-sm); overflow: hidden; box-shadow: 0 4px 18px rgba(0, 0, 0, .6); }
+.bk-heat.live .bt-box { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 4px 18px rgba(0, 0, 0, .6); }
+.bk-heat.bye .bt-box { opacity: .85; }
+.bk-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; height: 36px; padding: 0 12px; font: 600 18px var(--font-display); color: #fff; align-items: center; border-left: 4px solid transparent; }
+.bk-row + .bk-row { border-top: 1px solid rgba(255, 255, 255, .1); }
+.bk-row span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bk-row.tbd { color: #a1a1aa; font-weight: 500; font-size: 15px; }
+.bk-row.out { color: #d4d4d8; }
+.bk-row.win { border-left-color: var(--accent); }
+.bk-pos { color: #d4d4d8; text-align: center; font-variant-numeric: tabular-nums; }
+.bk-ace { color: var(--accent); }
+/* on the Race day sources: a heading over the tree */
+.bkv { position: fixed; left: 2vw; right: 2vw; top: 9vh; bottom: 3vh; display: flex; flex-direction: column; color: #fff; }
+.bkv .bkv-h { font: 600 1.8vh var(--font); color: var(--accent); letter-spacing: .02em; text-shadow: 0 1px 4px rgba(0, 0, 0, .85); }
+.bkv .bkv-t { font: 600 3.6vh var(--font-display); letter-spacing: -.01em; text-shadow: 0 2px 8px rgba(0, 0, 0, .6); }
+.bkv .bk { flex: 1; min-height: 0; }

@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Auto overlay</title>
+<link rel="stylesheet" href="/ui/arx.css">
+<link rel="stylesheet" href="/ui/result-table.css">
+<link rel="stylesheet" href="/ui/bracket-card.css">
+<style>
+  /* one OBS source for the whole race: up next -> countdown -> live HUD -> result -> up next ... */
+  .view { position: fixed; inset: 0; opacity: 0; transition: opacity .35s var(--ease); pointer-events: none; }
+  .view.on { opacity: 1; }
+  /* under the result and the bracket: the scene below dimmed (a browser source can't blur what OBS draws under it) */
+  .scrim { position: fixed; inset: 0; background: radial-gradient(ellipse at center, rgba(0, 0, 0, .5), rgba(0, 0, 0, .72)); opacity: 0; transition: opacity .5s var(--ease); pointer-events: none; }
+  .scrim.on { opacity: 1; }
+  .panel { position: absolute; background: var(--overlay); border-radius: var(--r-md); box-shadow: var(--shadow); overflow: hidden; color: #fff; }
+  .kicker { font: 600 1.8vh var(--font); color: var(--accent); letter-spacing: .02em; }
+  .title { font: 600 3.6vh var(--font-display); letter-spacing: -.01em; }
+  .sub { font: 500 1.9vh var(--font); color: var(--text-2); }
+  .ph { padding: 2vh 1.6vw 1.4vh; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+  /* up next / result: centred card */
+  .card-c { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 46vw; }
+  .line { display: grid; align-items: center; gap: 1vw; padding: 1.2vh 1.6vw; font: 600 2.8vh var(--font-display); }
+  .line + .line { border-top: 1px solid rgba(255, 255, 255, .06); }
+  .next .line { grid-template-columns: 4.4vh 1fr auto; }
+  .badge { width: 4.4vh; height: 4.4vh; border-radius: var(--r-sm); display: grid; place-items: center; background: var(--surface-3); font-weight: 700; }
+  .p1 .badge { background: var(--p1); color: #111; } .p2 .badge { background: var(--p2); color: #111; } .p3 .badge { background: var(--p3); color: #111; }
+  .slot .badge { background: var(--accent); color: var(--on-accent); }
+  .ch { font: 500 2.2vh var(--mono); color: var(--text-2); }
+  .cs { font: 500 .7em var(--font); color: var(--text-2); margin-left: .6vw; }
+  .val { font: 500 2.4vh var(--mono); text-align: right; min-width: 9vw; }
+  .val small { display: block; font: 500 1.3vh var(--font); color: var(--text-3); }
+  .dim { color: var(--text-3); }
+  .pill-prov { font: 600 1.6vh var(--font); color: var(--warn); margin-left: 1vw; }
+  /* countdown */
+  .cd { left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 3vh 4vw; text-align: center; }
+  .cd b { display: block; font: 700 12vh/1 var(--font-display); letter-spacing: -.02em; }
+  .cd.go b { color: var(--accent); }
+  /* live HUD: top-left */
+  .hud { left: 2vw; top: 3vh; width: 30vw; }
+  .hud .ph { display: flex; align-items: end; gap: 1vw; padding: 1.4vh 1.2vw 1.1vh; }
+  .clock { font: 500 4vh/1 var(--mono); margin-left: auto; font-variant-numeric: tabular-nums; }
+  .prog { font: 600 1.8vh var(--font); color: var(--accent); }
+  .row { display: grid; grid-template-columns: 3.6vh 1fr 5vh 9vh; gap: .8vw; align-items: center; padding: .75vh 1.2vw; font: 600 2.4vh var(--font-display); transition: background .6s var(--ease); }
+  .row + .row { border-top: 1px solid rgba(255, 255, 255, .06); }
+  .row .badge { width: 3.6vh; height: 3.6vh; font-size: 2vh; }
+  .row .laps { text-align: right; font: 500 2.2vh var(--mono); }
+  .row .gap { text-align: right; font: 500 2vh var(--mono); color: var(--text-2); }
+  .row.flash { background: rgba(245, 179, 1, .28); transition: none; }
+  .row.done .laps { color: var(--accent); }
+  /* after a race: up next on top, the race just flown below it (both stay until the next countdown) */
+  .after { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); --room: .94; display: flex; flex-direction: column; align-items: center; gap: 2vh; width: 94vw; }
+  .after .next { position: relative; width: 46vw; }
+  .after .next .line { padding: .8vh 1.6vw; font-size: 2.4vh; }
+  .after .rt { position: relative; max-width: 94vw; }
+</style>
+</head>
+<!-- OBS Browser Source (1920 x 1080, transparent). One source for the whole race day:
+       up next (the loaded heat) -> countdown -> live HUD -> result -> up next (the next heat) ...
+       A bracket heat: after its confirmed result the bracket (bracket-card.js) shows for 15 s; while one is up
+       next, the up-next card and the bracket take turns (20 s / 12 s; not while pilots stage).
+     ?only=next | countdown | hud | result | bracket  shows just that part (nothing at other times).
+     ?dim=0  don't darken the scene under the result and the bracket      ?bracket=0  never show the bracket -->
+<body class="broadcast">
+<div class="scrim" id="scrim"></div>
+<div class="view" id="v-next"><div class="panel card-c next" id="next"></div></div>
+<div class="view" id="v-countdown"><div class="panel cd" id="cd"><b>Get ready</b><span class="sub">Start on the tone</span></div></div>
+<div class="view" id="v-hud"><div class="panel hud" id="hud"></div></div>
+<div class="view" id="v-result"><div class="rt card-c" id="res" style="position:absolute"></div></div>
+<div class="view" id="v-after"><div class="after"><div class="panel next" id="anext"></div><div class="rt" id="ares"></div></div></div>
+<div class="view" id="v-bracket"><div class="bkv"><div class="bkv-h" id="bk-h"></div><div class="bkv-t" id="bk-t"></div><div class="bk" id="bk"></div></div></div>
+<script type="module">
+import {$, esc, get, secs, clock, liveClock, every, events} from '/ui/arx.js';
+import {resultTable} from '/ui/result-table.js';
+import {bracketHtml, bracketHeats, fitBracket} from '/ui/bracket-card.js';
+const opt = new URLSearchParams(location.search), only = opt.get('only'), DIM = opt.get('dim') !== '0', BRACKET = opt.get('bracket') !== '0';
+const BRACKET_AFTER_S = 15, NEXT_TURN_S = 20, BRACKET_TURN_S = 12;  // after a bracket heat; taking turns with up next
+const MODE = {laps: n => `First to ${n} laps`, best3: () => 'Fastest 3 consecutive laps', timed: () => 'Most laps', practice: () => 'Practice'};
+const ord = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : Math.min(n % 10, 4) % 4] || 'th');
+let st = {flow: {phase: 'idle'}, race: {pilots: []}, state: null, ev: null}, shown = '', goUntil = 0, resultUntil = 0, bracketUntil = 0, lastPhase = '';
+let bkHtml = '', nextSince = 0;
+
+function show(v) {
+  if (only && v !== only) v = '';
+  if (v === shown) return;
+  shown = v;
+  for (const k of ['next', 'countdown', 'hud', 'result', 'bracket', 'after']) $(`#v-${k}`).classList.toggle('on', k === v);
+  $('#scrim').classList.toggle('on', DIM && (v === 'result' || v === 'bracket' || v === 'after'));
+}
+// the event's mains bracket; `live` = the heat to outline (the one just raced, or up next)
+function drawBracket(live, kicker) {
+  const html = bracketHtml(st.ev, live);
+  $('#bk-h').textContent = kicker;
+  $('#bk-t').textContent = `${st.ev?.event?.name || ''} · Mains`;
+  if (html !== bkHtml) { bkHtml = html; $('#bk').innerHTML = html; }
+  fitBracket($('#bk'), st.ev, 1.4);
+}
+const inBracket = id => BRACKET && id && bracketHeats(st.ev).some(h => h.heat.id === id);
+
+// the heat to announce: the loaded one before it is raced, else the event's next heat waiting with its pilots
+function upNext() {
+  const ev = st.ev, h = st.state?.heat;
+  if (!ev || !h) return null;
+  const loaded = ev.heats.find(x => x.heat.id === h.id);
+  if (loaded && (loaded.heat.status !== 'done' || st.race.phase !== 'confirmed')) return loaded;
+  return ev.heats.find(x => x.heat.status !== 'done' && x.pilots.length && x.heat.id !== h.id) || null;
+}
+// a quick race session (no event), as an up-next card
+function casualNext() {
+  const c = st.state?.casual;
+  if (!c?.on || st.state?.heat) return null;
+  return {heat: {bracket_label: c.label}, sub: c.mode === 'duel' ? `Quick race · 1v1${c.best_of > 1 ? ` · best of ${c.best_of}` : ''}` : c.mode === 'race' ? `Quick race · ${c.pilots.length} pilots` : 'Quick race · solo',
+    pilots: c.pilots.map(p => ({name: p.name, channel: p.channel,
+      callsign: c.mode === 'duel' && c.best_of > 1 ? `${p.wins} win${p.wins === 1 ? '' : 's'}` : p.pb ? `PB ${p.pb.toFixed(2)}` : ''}))};
+}
+function drawNext(h, into = '#next') {
+  const label = h.heat.bracket_label || `${h.heat.kind === 'practice' ? 'Practice' : h.heat.kind === 'main' ? 'Main' : 'Qualifying'} ${h.heat.round} · Heat ${h.heat.number}`;
+  const staging = ['video', 'gate', 'review', 'staging'].includes(st.flow.phase);
+  $(into).innerHTML = `<div class="ph"><div class="kicker">${staging ? 'On the start' : 'Up next'}</div><div class="title">${esc(label)}</div>
+      <div class="sub">${esc(h.sub || st.ev?.event.name || '')}</div></div>
+    ${h.pilots.map((p, i) => `<div class="line slot"><span class="badge">${i + 1}</span><span>${esc(p.name)}${p.callsign ? `<span class="cs">${esc(p.callsign)}</span>` : ''}</span>
+      <span class="ch">${esc(p.channel)}</span></div>`).join('')}`;
+}
+
+// up next and the result together, centred on the screen (grid: clear of the heat title top left);
+// big heats, taller than the room (--room of the screen height) -> both scaled down to fit
+function fitAfter(el) {
+  const h = el.scrollHeight, room = innerHeight * Number(getComputedStyle(el).getPropertyValue('--room') || .94);
+  const s = h > room ? (room / h).toFixed(3) : '1';
+  if (el.dataset.s !== s) { el.dataset.s = s; el.style.transform = `translate(-50%, -50%) scale(${s})`; }
+}
+function order(r) { return r.pilots.filter(p => p.in).sort((a, b) => a.position - b.position); }
+// time behind the leader at the same lap (laps / timed); best 3 laps (qualifying); best lap (practice)
+function gapOf(p, lead, r) {
+  if (r.mode === 'best3') return p.best3_s ? p.best3_s.toFixed(2) : '–';
+  if (r.mode === 'practice' || r.mode === 'unlimited') return secs(p.best_s);
+  if (r.mode === 'elimination') return p.out_round ? `out R${p.out_round}` : '';
+  if (p === lead) return p.laps ? 'Leader' : '';
+  const at = x => (x.passes || []).filter(q => q.counted).map(q => q.t);
+  const a = at(p), b = at(lead);
+  if (!p.laps || a.length < 2) return '';
+  const k = a.length - 1;
+  return k < b.length ? `+${(a[k] - b[k]).toFixed(2)}` : '';
+}
+let flashSlot = 0, flashAt = 0;
+function drawHud() {
+  const r = st.race, rows = order(r), lead = rows[0];
+  const left = r.time_s - r.elapsed_s;
+  const prog = r.mode === 'laps' ? `Lap ${Math.min((lead?.laps || 0) + 1, r.laps_target)} / ${r.laps_target}`
+    : r.mode === 'practice' ? 'Practice' : r.mode === 'unlimited' ? 'Unlimited' : r.mode === 'elimination' ? `Round ${r.round}` : left > 0 ? `${clock(left).replace(/\.\d$/, '')} left` : 'Final lap';
+  $('#hud').innerHTML = `<div class="ph"><div><div class="kicker">${esc(r.heat || 'Race')}</div><div class="prog">${prog}</div></div>
+      <span class="clock"></span></div>
+    ${rows.map(p => `<div class="row p${p.position}${p.finished ? ' done' : ''}${p.slot === flashSlot && performance.now() - flashAt < 700 ? ' flash' : ''}">
+      <span class="badge">${p.status !== 'ok' ? '–' : p.position}</span><span>${esc(p.name)}</span>
+      <span class="laps">${r.mode === 'elimination' ? (p.out_round ? 'OUT' : p.round_laps) : p.laps}${p.finished && r.mode === 'laps' ? '✓' : ''}</span><span class="gap">${gapOf(p, lead, r)}</span></div>`).join('')}`;
+  // the clock (and a timed race's time left) count smoothly between updates
+  liveClock('hud', $('#hud .clock'), r.elapsed_s, r.running);
+  if (r.mode === 'elimination' && r.every_s > 0 && r.round_t0 >= 0)  // the time to the next elimination (rounds count from the end of the grace laps)
+    liveClock('left', $('#hud .prog'), r.elapsed_s, r.running, x => `Round ${r.round} · ${clock(Math.max(0, (r.round_t0 || 0) + r.round * r.every_s - x)).replace(/\.\d$/, '')}`);
+  else if (r.mode !== 'laps' && r.mode !== 'practice' && r.mode !== 'unlimited')
+    liveClock('left', $('#hud .prog'), r.elapsed_s, r.running, x => (r.time_s - x > 0 ? `${clock(r.time_s - x).replace(/\.\d$/, '')} left` : 'Final lap'));
+}
+const resHtml = {};
+function drawResult(into = '#res') { const h = resultTable(st.race); if (h !== resHtml[into]) { resHtml[into] = h; $(into).innerHTML = h; } }
+
+function render() {
+  const ph = st.flow.phase, r = st.race, now = performance.now();
+  if (ph === 'racing' && lastPhase === 'countdown') goUntil = now + 1500;
+  if (ph === 'finished' && lastPhase === 'results') {  // the confirmed result with up next above it, (a bracket heat) the bracket
+    const bk = inBracket(r.heat_id);
+    resultUntil = now + (bk ? 12000 : 25000);
+    bracketUntil = bk ? resultUntil + BRACKET_AFTER_S * 1000 : 0;
+    if (bk) evAt = 0;  // the bracket with this result in it
+  }
+  lastPhase = ph;
+  if (ph === 'countdown' || (ph === 'racing' && now < goUntil)) {
+    $('#cd').className = 'panel cd' + (ph === 'racing' ? ' go' : '');
+    $('#cd b').textContent = ph === 'racing' ? 'GO' : 'Get ready';
+    return show('countdown');
+  }
+  if (ph === 'racing' && r.running) { drawHud(); return show('hud'); }
+  const n = upNext() || casualNext();
+  // the race just flown stays on screen under up next until the next countdown (only=next / only=result: as before)
+  const after = n && r.id && r.phase === 'confirmed' && ['finished', 'idle', 'video', 'gate', 'review', 'staging'].includes(ph) && !['next', 'result', 'bracket'].includes(only);
+  if (ph === 'results' || (ph === 'finished' && now < resultUntil && r.phase === 'confirmed' && !after)) { drawResult(); return show('result'); }
+  if (ph === 'finished' && now >= resultUntil && now < bracketUntil && bracketHeats(st.ev).length) { drawBracket(r.heat_id, 'Bracket'); nextSince = -1; return show('bracket'); }
+  if (after) { drawNext(n, '#anext'); drawResult('#ares'); fitAfter($('.after')); nextSince = -1; return show('after'); }
+  // a bracket heat up next (pilots not staging yet): up next and the bracket take turns
+  const staging = ['video', 'gate', 'review', 'staging'].includes(ph);
+  if (!n || nextSince < 0 || (shown !== 'next' && shown !== 'bracket' && !only)) nextSince = now;
+  const turn = ((now - nextSince) / 1000) % (NEXT_TURN_S + BRACKET_TURN_S);
+  if (n && !staging && inBracket(n.heat.id) && turn >= NEXT_TURN_S && only !== 'next') { drawBracket(n.heat.id, 'Up next in the bracket'); return show('bracket'); }
+  if (n) { drawNext(n); return show('next'); }
+  show('');
+}
+
+// loads overlap (a timer + every event): an older answer arriving after a newer one is dropped, never drawn.
+// When the flow or race phase moves on (a result confirmed, a race started), the event is fetched again before
+// drawing, so a view never shows a moment on old event data and then jumps (the bracket redrawn, up next flipping).
+let evAt = 0, seq = 0, drawn = 0, phaseSig = '';
+async function load(full) {
+  const my = ++seq;
+  const [flow, race] = await Promise.all([get('/api/flow'), get('/api/race')]);
+  const sig = `${flow.phase}|${race.id}|${race.phase}`;
+  let state = st.state, ev = st.ev;
+  if (full || sig !== phaseSig || !state || performance.now() - evAt > (shown === 'bracket' ? 2000 : 5000)) {
+    state = await get('/api/state');
+    ev = state.heat ? await get(`/api/events/${state.heat.event_id}`) : null;
+    if (my > drawn) evAt = performance.now();
+  }
+  if (my <= drawn) { if (ev !== st.ev) evAt = 0; return; }  // a newer load drew first, maybe on older event data: fetch it again next time
+  drawn = my; phaseSig = sig;
+  Object.assign(st, {flow, race, state, ev});
+  render();
+}
+every(500, () => load(false));
+addEventListener('resize', () => { bkHtml = ''; render(); });
+events(e => {
+  if (e.type === 'pass') { flashSlot = e.slot; flashAt = performance.now(); }
+  load(['heat', 'league', 'flow', 'casual'].includes(e.type)).catch(() => {});
+});
+</script>
+</body>
+</html>

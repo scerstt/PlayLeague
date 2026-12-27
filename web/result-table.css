@@ -1,0 +1,43 @@
+/* The race result, lap by lap (result-table.js): the Race day overlay and the all-pilots source.
+   Green: leading after that lap. Purple: the fastest lap. Yellow outline: the laps of a best 3. */
+.rt { background: var(--overlay); border-radius: var(--r-md); box-shadow: var(--shadow); overflow: hidden; color: #fff; width: auto; min-width: 46vw; max-width: 96vw; }
+.rt.card-c { width: max-content; max-width: 96vw; }  /* the table sets the width (centred with left: 50%, it would shrink to half the screen) */
+.rt .rt-h { padding: 2vh 1.6vw 1.4vh; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+.rt .rt-k { font: 600 1.8vh var(--font); color: var(--accent); letter-spacing: .02em; }
+.rt .rt-k .prov { font: 600 1.6vh var(--font); color: var(--warn); margin-left: 1vw; }
+.rt .rt-t { font: 600 3.6vh var(--font-display); letter-spacing: -.01em; }
+.rt .rt-s { font: 500 1.9vh var(--font); color: var(--text-2); }
+.rt .tbl { padding: .6vh 1.2vw 0; font-size: calc(var(--fs, 1) * 2.3vh); }
+.rt .tr { display: grid; grid-template-columns: var(--cols); align-items: center; column-gap: .3vw; padding: .7vh 0; }
+.rt .tr + .tr { border-top: 1px solid rgba(255, 255, 255, .06); }
+.rt .tr.th { font: 600 calc(var(--fs, 1) * 1.45vh) var(--font); color: var(--text-3); letter-spacing: .06em; text-transform: uppercase; padding: .4vh 0 .6vh; }
+.rt .tr .c { text-align: right; font: 500 1em var(--mono); font-variant-numeric: tabular-nums; padding: .35vh .45vw; border-radius: 5px; white-space: nowrap; }
+.rt .tr.th .c { font: inherit; }
+.rt .tr .c.cp, .rt .tr .c.nm { text-align: left; padding-left: 0; }
+.rt .tr .c.nm { font: 600 1.15em var(--font-display); }
+.rt .tr .c.nm .pen { display: block; font: 600 .55em var(--font); color: var(--warn); }
+.rt .tr .c.res { font-weight: 700; color: #fff; }
+.rt .tr .c.gap { color: var(--text-2); }
+.rt .tr .c.dim { color: var(--text-3); }
+.rt .badge { width: 4.2vh; height: 4.2vh; border-radius: var(--r-sm); display: grid; place-items: center; background: var(--surface-3); font: 700 2.2vh var(--font-display); }
+.rt .p1 .badge { background: var(--p1); color: #111; } .rt .p2 .badge { background: var(--p2); color: #111; } .rt .p3 .badge { background: var(--p3); color: #111; }
+.rt .tr.out .c { color: var(--text-3); }
+.rt .tr .c.lead { background: rgba(34, 197, 94, .26); color: #86efac; }
+.rt .tr .c.fast { background: rgba(168, 85, 247, .32); color: #e9d5ff; }
+.rt .tr .c.lead.fast { background: rgba(34, 197, 94, .26); color: #fff; box-shadow: inset 0 0 0 2px #a855f7; }
+.rt .tr .c.b3 { box-shadow: inset 0 0 0 2px var(--accent); }
+.rt .key { display: flex; flex-wrap: wrap; gap: .6vh 1.6vw; padding: 1.2vh 1.6vw 1.6vh; font: 500 1.55vh var(--font); color: var(--text-2); }
+.rt .key span { display: inline-flex; align-items: center; gap: .5vw; }
+.rt .key i { width: 1.8vh; height: 1.8vh; border-radius: 4px; display: inline-block; }
+.rt .key .k-lead { background: rgba(34, 197, 94, .5); } .rt .key .k-fast { background: rgba(168, 85, 247, .6); } .rt .key .k-b3 { box-shadow: inset 0 0 0 2px var(--accent); }
+.rt .key .faint { color: var(--text-3); }
+/* inside the app (the event page): pixel sizes, part of the heat card */
+.rt.rt-app { min-width: 0; max-width: none; width: max-content; background: var(--surface-2); box-shadow: none; border-radius: var(--r-sm); }
+.rt.rt-app .tbl { font-size: 13px; padding: 4px 10px 0; }
+.rt.rt-app .tr { padding: 4px 0; column-gap: 4px; }
+.rt.rt-app .tr.th { font-size: 10px; padding: 2px 0 4px; }
+.rt.rt-app .tr .c { padding: 2px 5px; border-radius: 4px; }
+.rt.rt-app .tr .c.nm { font-size: 14px; }
+.rt.rt-app .badge { width: 22px; height: 22px; font-size: 12px; }
+.rt.rt-app .key { font-size: 11px; padding: 8px 10px 10px; gap: 4px 14px; }
+.rt.rt-app .key i { width: 11px; height: 11px; }

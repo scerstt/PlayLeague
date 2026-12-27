@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Play League
+GenericName=FPV race timing and video
+Comment=FPV race control, lap timing and video from RTL8812BU adapters
+Exec=/opt/play-league/play-league
+Icon=video-display
+Terminal=false
+Categories=AudioVideo;Video;
+Keywords=FPV;drone;race;lap;timing;video;

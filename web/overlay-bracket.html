@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bracket overlay</title>
+<link rel="stylesheet" href="/ui/arx.css">
+<link rel="stylesheet" href="/ui/bracket-card.css">
+<style>
+  .bk { padding: 2vh 2vw; height: calc(100vh - 9vh); }
+  .bk-head { padding: 2vh 2vw 0; }
+</style>
+</head>
+<!-- OBS Browser Source (1920 x 1080, transparent): the event's mains bracket as a tournament tree,
+     /overlay/bracket?event=N (or ?event=current: the loaded heat's event). Heats fill in as results are
+     confirmed; the loaded heat is outlined. The tree is scaled to fit the page (bracket-card.js, also on the
+     Race day sources). -->
+<body class="broadcast">
+<div class="bk-head bc-head"><span class="bc-title" id="title">Bracket</span></div>
+<div class="bk" id="bk"></div>
+<script type="module">
+import {$, get, every, events, currentEvent} from '/ui/arx.js';
+import {bracketHtml, fitBracket} from '/ui/bracket-card.js';
+const evParam = new URLSearchParams(location.search).get('event');  // N, or "current": the loaded heat's event
+let E = null;
+const fit = () => fitBracket($('#bk'), E);
+async function draw() {
+  const ev = evParam === 'current' ? (await currentEvent()).event : evParam;
+  if (!ev) { $('#title').textContent = evParam === 'current' ? 'No event loaded yet' : 'Add ?event=N (or ?event=current) to the URL'; return; }
+  E = await get(`/api/events/${ev}`);
+  $('#title').textContent = `${E.event.name} · Mains`;
+  $('#bk').innerHTML = bracketHtml(E);
+  fit();
+}
+addEventListener('resize', fit);
+every(5000, draw);
+events(e => { if (['league', 'result', 'heat'].includes(e.type)) draw().catch(() => {}); });
+</script>
+</body>
+</html>

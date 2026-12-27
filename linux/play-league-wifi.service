@@ -1,0 +1,16 @@
+# Play League's field Wi-Fi (installed by linux/install.sh): joins a known Wi-Fi if one is in range, else makes the
+# Pi's own hotspot for phones; a hotspot nobody joins for 3 minutes tries the known Wi-Fi again, so it never locks
+# you out at home (see /opt/play-league/field-wifi.sh)
+[Unit]
+Description=Play League field Wi-Fi (own hotspot when no known Wi-Fi is around)
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=simple
+ExecStart=/opt/play-league/field-wifi.sh watch
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

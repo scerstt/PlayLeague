@@ -1,0 +1,54 @@
+Play League
+===========
+
+Play League runs FPV races: lap timing, race control with a voice, events, brackets, leagues, replays and
+broadcast overlays. It receives analog and HDZero 5.8 GHz FPV video with RTL8812BU USB Wi-Fi adapters used as
+software-defined radios, and times laps from the same signal.
+
+Licence
+-------
+This program is free software: you can redistribute it and/or modify it under the terms
+of the GNU General Public License, version 2 (see licenses\GPL-2.0.txt), as published by
+the Free Software Foundation.
+
+It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without
+even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+The complete source code of this version is on the project's GitHub page, with each
+release (playleague-source-<version>.tar.gz) and in the repository.
+
+Built with
+----------
+- kepyur (analog FPV video receiver for RTL8812BU adapters) - GPL-2.0
+- wifi-sdr (raw sample streaming from the adapter) - GPL-2.0-only
+- fpvDROID by Auburn, github.com/Auburn/fpvDROID (an analog decoder and antenna combining of its own,
+  third_party/fpvdroid; HDZero decoder, USB 3 recovery, antenna alignment, steady fields in a weak signal; the last
+  brought over by Uncle-Wade) - GPL-2.0
+- Uncle-Wade's fork of Play RX (https://github.com/Uncle-Wade/PlayRX): fast adapter start on Windows, reconnecting,
+  fewer stream restarts, the reset of a receiver gone deaf - GPL-2.0
+- devourer (userspace Realtek USB driver) - GPL-2.0 (licenses\GPL-2.0.txt)
+- libusb - LGPL-2.1 (licenses\LGPL-2.1-libusb.txt)
+- winpthreads (MinGW-w64 runtime) - MIT-style (licenses\winpthreads.txt)
+- SQLite (pilots, events, results) - public domain
+- libwdi (driver setup, driver\wdi-simple.exe) - LGPL-3.0 (licenses\LGPL-3.0-libwdi.txt); it carries
+  Microsoft's WinUSB / WDF co-installers from the Windows Driver Kit 8 redistributable components
+- webview (window) - MIT (licenses\webview.txt); uses the Microsoft Edge WebView2 Runtime on Windows, WKWebView
+  on macOS
+- libjpeg-turbo - IJG / BSD-style (licenses\libjpeg-turbo.txt). This software is based in part on the work of
+  the Independent JPEG Group
+
+Firmware
+--------
+devourer includes Realtek's firmware for the RTL8822B chip (hal/hal8822b_fw.c), which is
+built into the Play League program and loaded onto the adapter. It belongs to Realtek, is not covered by
+the GPL, and is distributed as devourer distributes it.
+
+Your data
+---------
+Settings, pilots, events, results and adapter names are kept in %APPDATA%\Play League (Windows),
+~/Library/Application Support/Play League (macOS) or ~/.local/share/play-league (Linux).
+Uninstalling leaves them in place.
+
+Not affiliated with Realtek, TP-Link, Cudy, Apple, HDZero, OBS, FPV Trackside, RotorHazard
+or MultiGP.

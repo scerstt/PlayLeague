@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Race overlay</title>
+<link rel="stylesheet" href="/ui/arx.css">
+<style>.bc-board { max-width: 46vw; }</style>
+</head>
+<!-- OBS Browser Source (1920 x 1080, transparent): race clock and live standings. -->
+<body class="broadcast">
+<div class="bc-board">
+  <div class="bc-head"><span class="bc-title" id="title">Race</span><span class="bc-clock" id="clock">0:00.0</span></div>
+  <div id="rows"></div>
+</div>
+<script type="module">
+import {$, esc, get, secs, clock, liveClock, standings, every, events} from '/ui/arx.js';
+let running = false;
+async function draw() {
+  const [slots, race] = await Promise.all([get('/api/slots'), get('/api/race')]);
+  running = race.running;
+  liveClock('race', $('#clock'), race.elapsed_s, race.running);  // counts smoothly between updates
+  $('#title').textContent = race.running ? 'Live' : race.id ? 'Result' : 'Race';
+  const rows = standings(race, slots);
+  $('#rows').innerHTML = rows.map((p, i) => `<div class="bc-row p${i + 1}">
+    <span class="bc-pos">${i + 1}</span>
+    <span class="bc-name">${esc(p.info.name)}<small>${esc(p.info.channel)}</small></span>
+    <span class="bc-cell"><small>laps</small>${p.laps}</span>
+    <span class="bc-cell"><small>last</small>${secs(p.last_s)}</span>
+    <span class="bc-cell"><small>best</small>${secs(p.best_s)}</span></div>`).join('');
+}
+// a pass or a marshalling change redraws at once; the clock ticks on its own
+every(250, () => (running ? draw() : null));
+every(2000, draw);
+events(() => draw().catch(() => {}));
+</script>
+</body>
+</html>

@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Race day: all pilots</title>
+<link rel="stylesheet" href="/ui/arx.css">
+<link rel="stylesheet" href="/ui/result-table.css">
+<link rel="stylesheet" href="/ui/bracket-card.css">
+<style>
+  /* every pilot's video in one source, sized by how many fly, with the race day on it: up next (over blurred
+     feeds) -> countdown -> each tile's position, lap, lap timer, last / best / gap -> final places stamped */
+  body.broadcast { background: transparent; }  /* around the tiles: your own OBS background shows through (black when there is none) */
+  /* the heat title: on a dark fade, so it reads on any OBS background */
+  .top { position: fixed; left: 0; right: 0; top: 0; height: 8vh; display: flex; align-items: center; gap: 1.4vw; padding: 0 1.6vw; z-index: 5; color: #fff;
+    background: linear-gradient(180deg, rgba(0, 0, 0, .72), rgba(0, 0, 0, .45) 65%, transparent); text-shadow: 0 1px 4px rgba(0, 0, 0, .7); }
+  .top .clock { text-shadow: none; }
+  .top .kicker { font: 600 1.7vh var(--font); color: var(--accent); letter-spacing: .02em; }
+  .top .title { font: 600 3.2vh var(--font-display); letter-spacing: -.01em; }
+  .top .prog { font: 600 3vh var(--font-display); margin-left: auto; }
+  .top .prov { font: 600 1.8vh var(--font); color: var(--warn); }
+  .top .clock { font: 500 3.6vh var(--mono); font-variant-numeric: tabular-nums; background: var(--overlay); padding: .5vh 1vw; border-radius: var(--r-sm); border-left: 3px solid var(--accent); }
+  .top .clock:empty { display: none; }
+  .tiles { position: fixed; inset: 0; }
+  .tile { position: absolute; background: #0b0b0d; border-radius: calc(var(--u) * 1.6); overflow: hidden; color: #fff;
+    transition: left .9s var(--ease), top .9s var(--ease), width .5s var(--ease), height .5s var(--ease), box-shadow .4s var(--ease); }
+  .tile canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: filter .6s var(--ease), transform .6s var(--ease); }
+  .blur .tile canvas { filter: blur(calc(var(--u) * .9)) brightness(.72); transform: scale(1.05); }
+  /* the result table and the bracket: the feeds further back (more blur, dimmer), the card reads on top */
+  .deep .tile canvas { filter: brightness(.45); }
+  .blur.deep .tile canvas { filter: blur(calc(var(--u) * 1.8)) brightness(.45); transform: scale(1.08); }
+  .bar { transition: opacity .4s var(--ease); }
+  .tile > :not(canvas):not(.nosig) { transition: opacity .4s var(--ease); }
+  .under .tile > :not(canvas):not(.nosig) { opacity: 0 !important; }  /* a card on top (up next, the result table): just the pictures under it */
+  .rt.card-c { position: absolute; top: 52%; }
+  .nosig { position: absolute; inset: 0; display: grid; place-items: center; font: 500 calc(var(--u) * 5) var(--font); color: var(--text-2); text-shadow: 0 2px 8px #000; }
+  /* P1: a gold, softly pulsing glow */
+  .tile.lead { box-shadow: 0 0 0 calc(var(--u) * .7) var(--p1), 0 0 calc(var(--u) * 5) rgba(245, 179, 1, .55); animation: glow 1.8s ease-in-out infinite alternate; }
+  @keyframes glow { from { box-shadow: 0 0 0 calc(var(--u) * .6) var(--p1), 0 0 calc(var(--u) * 3) rgba(245, 179, 1, .35); }
+                    to   { box-shadow: 0 0 0 calc(var(--u) * .8) var(--p1), 0 0 calc(var(--u) * 8) rgba(245, 179, 1, .8); } }
+  .pos { position: absolute; left: 3%; top: 4%; min-width: calc(var(--u) * 12); height: calc(var(--u) * 12); padding: 0 calc(var(--u) * 2);
+    display: grid; place-items: center; border-radius: calc(var(--u) * 1.2); background: var(--overlay); font: 700 calc(var(--u) * 7.4) var(--font-display); box-shadow: var(--shadow); }
+  .p1 .pos { background: var(--p1); color: #111; } .p2 .pos { background: var(--p2); color: #111; } .p3 .pos { background: var(--p3); color: #111; }
+  .move { position: absolute; top: 5.5%; height: calc(var(--u) * 8); padding: 0 calc(var(--u) * 1.6); display: grid; place-items: center; border-radius: calc(var(--u) * 1);
+    font: 700 calc(var(--u) * 5) var(--font-display); opacity: 0; transform: translateX(-30%); transition: opacity .3s, transform .3s var(--ease); }
+  .move.on { opacity: 1; transform: none; }
+  .move.up { background: #16a34a; } .move.down { background: #dc2626; }
+  .lap { position: absolute; right: 3%; top: 4%; text-align: right; background: var(--overlay); border-radius: calc(var(--u) * 1.2); padding: calc(var(--u) * 1.2) calc(var(--u) * 2); box-shadow: var(--shadow); }
+  .lap b { display: block; font: 700 calc(var(--u) * 5.2) / 1.1 var(--font-display); }
+  .lap .cur { display: block; font: 500 calc(var(--u) * 5.6) / 1.15 var(--mono); font-variant-numeric: tabular-nums; }
+  .lap .cur:empty { display: none; }
+  .lap.done b { color: var(--accent); }
+  .bar { position: absolute; left: 3%; right: 3%; bottom: 4%; display: flex; align-items: stretch; gap: calc(var(--u) * 1); }
+  .tag { display: flex; align-items: center; gap: calc(var(--u) * 1.4); background: var(--overlay); border-radius: calc(var(--u) * 1.2); padding: calc(var(--u) * 1) calc(var(--u) * 2);
+    font: 600 calc(var(--u) * 5.2) var(--font-display); min-width: 0; box-shadow: var(--shadow); }
+  .tag .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tag .ch { font: 500 calc(var(--u) * 3.8) var(--mono); color: var(--text-2); }
+  .stats { margin-left: auto; display: flex; gap: calc(var(--u) * 1); }
+  .stat { background: var(--overlay); border-radius: calc(var(--u) * 1.2); padding: calc(var(--u) * .8) calc(var(--u) * 1.8); text-align: right; box-shadow: var(--shadow);
+    font: 500 calc(var(--u) * 4.4) / 1.1 var(--mono); font-variant-numeric: tabular-nums; }
+  .stat small { display: block; font: 600 calc(var(--u) * 2.4) var(--font); color: var(--text-3); letter-spacing: .04em; text-transform: uppercase; }
+  .stat:empty, .stat.hide { display: none; }
+  /* a gate pass: the tile's edge flashes */
+  .flash { position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 calc(var(--u) * 1) var(--accent); opacity: 0; pointer-events: none; }
+  .flash.go { animation: flash .8s ease-out; }
+  @keyframes flash { from { opacity: 1; } to { opacity: 0; } }
+  /* the final place, stamped across the picture */
+  .stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-8deg) scale(1.4); opacity: 0; transition: opacity .4s, transform .5s cubic-bezier(.2, 1.6, .4, 1);
+    text-align: center; padding: calc(var(--u) * 1.5) calc(var(--u) * 5); border: calc(var(--u) * .8) solid #fff; border-radius: calc(var(--u) * 2); background: rgba(0, 0, 0, .45);
+    font: 800 calc(var(--u) * 15) / 1 var(--font-display); letter-spacing: -.02em; text-shadow: 0 2px 10px rgba(0, 0, 0, .6); pointer-events: none; }
+  .stamp small { display: block; font: 700 calc(var(--u) * 3.6) var(--font); letter-spacing: .14em; margin-top: calc(var(--u) * .6); }
+  .stamp.on { opacity: 1; transform: translate(-50%, -50%) rotate(-8deg); }
+  .stamp.s1 { color: var(--p1); border-color: var(--p1); } .stamp.s2 { color: var(--p2); border-color: var(--p2); } .stamp.s3 { color: var(--p3); border-color: var(--p3); }
+  .stamp.out { color: #f87171; border-color: #f87171; }
+  /* up next / countdown, centred over the feeds */
+  .view { position: fixed; inset: 0; opacity: 0; transition: opacity .4s var(--ease); pointer-events: none; z-index: 6; }
+  .view.on { opacity: 1; }
+  .panel { position: absolute; background: var(--overlay); border-radius: var(--r-md); box-shadow: var(--shadow); overflow: hidden; color: #fff; }
+  .card-c { left: 50%; top: 52%; transform: translate(-50%, -50%); width: 46vw; }
+  .ph { padding: 2vh 1.6vw 1.4vh; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+  .ph .kicker { font: 600 1.8vh var(--font); color: var(--accent); letter-spacing: .02em; }
+  .ph .title { font: 600 3.6vh var(--font-display); letter-spacing: -.01em; }
+  .ph .sub { font: 500 1.9vh var(--font); color: var(--text-2); }
+  .line { display: grid; grid-template-columns: 4.4vh 1fr auto; align-items: center; gap: 1vw; padding: 1.2vh 1.6vw; font: 600 2.8vh var(--font-display); }
+  .line + .line { border-top: 1px solid rgba(255, 255, 255, .06); }
+  .badge { width: 4.4vh; height: 4.4vh; border-radius: var(--r-sm); display: grid; place-items: center; background: var(--accent); color: var(--on-accent); font-weight: 700; }
+  .line .ch { font: 500 2.2vh var(--mono); color: var(--text-2); }
+  .line .cs { font: 500 .7em var(--font); color: var(--text-2); margin-left: .6vw; }
+  .cd { left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 3vh 4vw; text-align: center; }
+  .cd b { display: block; font: 700 12vh/1 var(--font-display); letter-spacing: -.02em; }
+  .cd span { font: 500 1.9vh var(--font); color: var(--text-2); }
+  .cd.go b { color: var(--accent); }
+  /* after a race: up next on top, the race just flown below it, each in its own box (until the next countdown) */
+  .after { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); --room: .82; display: flex; flex-direction: column; align-items: center; gap: 2vh; width: 94vw; }
+  .after .panel { position: relative; width: 46vw; }
+  .after .panel .line { padding: .8vh 1.6vw; font-size: 2.4vh; }
+  .after .rt { position: relative; max-width: 94vw; }
+</style>
+</head>
+<!-- OBS Browser Source (1920 x 1080): every pilot's video, laid out by how many fly, with the race day on it.
+       Before a race: the up-next card over the feeds (blurred). Countdown, then each tile shows the pilot's
+       position, lap, the lap being flown (timer), last / best / gap; tiles follow race position and slide when
+       the order changes (green / red arrows), P1 glows. After the race: the final places stamped on the tiles, then
+       (after 6 s) the result lap by lap over the blurred feeds (result-table.js, as on the Race day overlay).
+       Once confirmed: up next on top and that result below it, each in its own box, until the next countdown.
+       Mains: after a bracket heat's confirmed result the bracket (bracket-card.js) shows for 15 s, and while a
+       bracket heat is up next the up-next card and the bracket take turns (20 s / 12 s; not while pilots stage).
+     ?order=slot  keep the tiles in slot order (no reordering)      ?blur=0  no blur under the cards
+     ?bracket=0  never show the bracket -->
+<body class="broadcast">
+<div class="top" id="top"><div><div class="kicker" id="t-k"></div><div class="title" id="t-t"></div></div>
+  <span class="prog" id="t-p"></span><span class="prov" id="t-v"></span><span class="clock" id="t-c"></span></div>
+<div class="tiles" id="tiles"></div>
+<div class="view" id="v-next"><div class="panel card-c" id="next"></div></div>
+<div class="view" id="v-result"><div class="rt card-c" id="res"></div></div>
+<div class="view" id="v-after"><div class="after"><div class="panel" id="anext"></div><div class="rt" id="ares"></div></div></div>
+<div class="view" id="v-bracket"><div class="bkv"><div class="bkv-h" id="bk-h"></div><div class="bkv-t" id="bk-t"></div><div class="bk" id="bk"></div></div></div>
+<div class="view" id="v-countdown"><div class="panel cd" id="cd"><b>Get ready</b><span>Start on the tone</span></div></div>
+<script type="module">
+import {$, esc, get, secs, clock, every, events, video} from '/ui/arx.js';
+import {resultTable} from '/ui/result-table.js';
+import {bracketHtml, bracketHeats, fitBracket} from '/ui/bracket-card.js';
+const opt = new URLSearchParams(location.search);
+const STABLE = opt.get('order') === 'slot', BLUR = opt.get('blur') !== '0', BRACKET = opt.get('bracket') !== '0';
+const BRACKET_AFTER_S = 15, NEXT_TURN_S = 20, BRACKET_TURN_S = 12;  // after a bracket heat; taking turns with up next
+const STAMPS_S = 6;  // after the race: the places stamped on the tiles this long, then the lap-by-lap table
+const ord = n => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : Math.min(n % 10, 4) % 4] || 'th');
+let st = {flow: {phase: 'idle'}, race: {pilots: []}, slots: [], state: null, ev: null};
+let view = '', goUntil = 0, resultUntil = 0, bracketUntil = 0, lastPhase = '', resultSince = 0, resHtml = '', bkHtml = '', nextSince = 0;
+
+// ---- the tiles: one per pilot, kept across reorders (the video keeps drawing into the same canvas)
+const T = new Map();  // slot -> {el, cv, prev (position), moveUntil, ...}
+let feed = null, feedSig = '';
+function tile(slot) {
+  let t = T.get(slot);
+  if (t) return t;
+  const el = document.createElement('div');
+  el.className = 'tile';
+  el.innerHTML = `<canvas></canvas><div class="nosig hidden">NO SIGNAL</div><div class="pos hidden"></div><div class="move"></div>
+    <div class="lap hidden"><b></b><span class="cur"></span></div>
+    <div class="bar"><div class="tag"><span class="nm"></span><span class="ch"></span></div>
+      <div class="stats"><div class="stat" data-k="last"></div><div class="stat" data-k="best"></div><div class="stat" data-k="gap"></div></div></div>
+    <div class="stamp"></div><div class="flash"></div>`;
+  $('#tiles').append(el);
+  t = {slot, el, cv: $('canvas', el), prev: 0, moveUntil: 0, q: s => $(s, el)};
+  T.set(slot, t);
+  return t;
+}
+// the grid: the column count that gives the biggest 4:3 tiles; a short last row is centred
+function layout(n) {
+  const W = innerWidth, H = innerHeight, gap = H * .012, x0 = W * .012, y0 = H * .085, w = W - 2 * x0, h = H - y0 - H * .015;
+  let best = null;
+  for (let cols = 1; cols <= Math.max(1, n); cols++) {
+    const rows = Math.ceil(n / cols);
+    const tw = Math.min((w - (cols - 1) * gap) / cols, ((h - (rows - 1) * gap) / rows) * 4 / 3);
+    if (!best || tw > best.tw + .5) best = {cols, rows, tw, th: tw * 3 / 4};
+  }
+  const {cols, rows, tw, th} = best, out = [];
+  const top = y0 + (h - (rows * th + (rows - 1) * gap)) / 2;
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / cols), inRow = r === rows - 1 ? n - r * cols : cols;
+    const left = x0 + (w - (inRow * tw + (inRow - 1) * gap)) / 2;
+    out.push({x: left + (i % cols) * (tw + gap), y: top + r * (th + gap), w: tw, h: th});
+  }
+  return out;
+}
+
+// ---- the race clock, smooth between updates
+let clk = {el: 0, at: 0, run: false};
+function setClock(el, run) {
+  const shown = clk.run ? clk.el + (performance.now() - clk.at) / 1000 : clk.el;
+  clk = {el: run && clk.run && Math.abs(shown - el) < .3 ? Math.max(el, shown) : el, at: performance.now(), run};
+}
+const nowEl = () => (clk.run ? clk.el + (performance.now() - clk.at) / 1000 : clk.el);
+
+const counted = p => (p.passes || []).filter(q => q.counted && !q.removed).map(q => q.t);
+function gapOf(p, lead, r) {  // behind the leader at the same lap (laps / timed); best 3 laps; best lap (practice)
+  if (r.mode === 'best3') return p.best3_s ? ['best 3', p.best3_s.toFixed(2)] : null;
+  if ((r.mode === 'practice' || r.mode === 'unlimited') || !lead || p === lead) return null;
+  const a = counted(p), b = counted(lead);
+  if (a.length < 2) return null;
+  const k = a.length - 1;
+  if (k < b.length) return ['gap', `+${(a[k] - b[k]).toFixed(2)}`];
+  return null;
+}
+
+// ---- up next (the loaded heat before it is raced, else the event's next heat), as on the Race day overlay
+function upNext() {
+  const ev = st.ev, h = st.state?.heat;
+  if (!ev || !h) return null;
+  const loaded = ev.heats.find(x => x.heat.id === h.id);
+  if (loaded && (loaded.heat.status !== 'done' || st.race.phase !== 'confirmed')) return loaded;
+  return ev.heats.find(x => x.heat.status !== 'done' && x.pilots.length && x.heat.id !== h.id) || null;
+}
+function casualNext() {
+  const c = st.state?.casual;
+  if (!c?.on || st.state?.heat) return null;
+  return {heat: {bracket_label: c.label}, sub: c.mode === 'duel' ? `Quick race · 1v1${c.best_of > 1 ? ` · best of ${c.best_of}` : ''}` : c.mode === 'race' ? `Quick race · ${c.pilots.length} pilots` : 'Quick race · solo',
+    pilots: c.pilots.map(p => ({name: p.name, channel: p.channel, callsign: c.mode === 'duel' && c.best_of > 1 ? `${p.wins} win${p.wins === 1 ? '' : 's'}` : p.pb ? `PB ${p.pb.toFixed(2)}` : ''}))};
+}
+const heatLabel = h => h.heat.bracket_label || `${h.heat.kind === 'practice' ? 'Practice' : h.heat.kind === 'main' ? 'Main' : 'Qualifying'} ${h.heat.round} · Heat ${h.heat.number}`;
+function drawNext(h, into = '#next') {
+  const staging = ['video', 'gate', 'review', 'staging'].includes(st.flow.phase);
+  const html = `<div class="ph"><div class="kicker">${staging ? 'On the start' : 'Up next'}</div><div class="title">${esc(heatLabel(h))}</div>
+      <div class="sub">${esc(h.sub || st.ev?.event.name || '')}</div></div>
+    ${h.pilots.map((p, i) => `<div class="line"><span class="badge">${i + 1}</span><span>${esc(p.name)}${p.callsign ? `<span class="cs">${esc(p.callsign)}</span>` : ''}</span>
+      <span class="ch">${esc(p.channel)}</span></div>`).join('')}`;
+  if ($(into).innerHTML !== html) $(into).innerHTML = html;
+}
+// up next and the result together, centred on the screen (grid: clear of the heat title top left);
+// big heats, taller than the room (--room of the screen height) -> both scaled down to fit
+function fitAfter(el) {
+  const h = el.scrollHeight, room = innerHeight * Number(getComputedStyle(el).getPropertyValue('--room') || .94);
+  const s = h > room ? (room / h).toFixed(3) : '1';
+  if (el.dataset.s !== s) { el.dataset.s = s; el.style.transform = `translate(-50%, -50%) scale(${s})`; }
+}
+function showView(v) {
+  if (v === view) return;
+  view = v;
+  $('#v-next').classList.toggle('on', v === 'next');
+  $('#v-countdown').classList.toggle('on', v === 'countdown');
+  $('#v-result').classList.toggle('on', v === 'result');
+  $('#v-bracket').classList.toggle('on', v === 'bracket');
+  $('#v-after').classList.toggle('on', v === 'after');
+  document.body.classList.toggle('blur', BLUR && ['next', 'result', 'bracket', 'after'].includes(v));
+  document.body.classList.toggle('deep', ['result', 'bracket', 'after'].includes(v));
+  document.body.classList.toggle('under', ['next', 'result', 'bracket', 'after'].includes(v));
+}
+// the event's mains bracket over the feeds; `live` = the heat to outline (the one just raced, or up next)
+function drawBracket(live, kicker) {
+  const html = bracketHtml(st.ev, live);
+  $('#bk-h').textContent = kicker;
+  $('#bk-t').textContent = `${st.ev?.event?.name || ''} · Mains`;
+  if (html !== bkHtml) { bkHtml = html; $('#bk').innerHTML = html; }
+  fitBracket($('#bk'), st.ev, 1.4);
+}
+
+function render() {
+  const ph = st.flow.phase, r = st.race, now = performance.now();
+  if (ph === 'racing' && lastPhase === 'countdown') goUntil = now + 1500;
+  const inBracket = id => BRACKET && id && bracketHeats(st.ev).some(h => h.heat.id === id);
+  if (ph === 'finished' && lastPhase === 'results') {  // the confirmed result, (a bracket heat) the bracket, then up next
+    const bk = inBracket(r.heat_id);
+    resultUntil = now + (bk ? 12000 : 25000);
+    bracketUntil = bk ? resultUntil + BRACKET_AFTER_S * 1000 : 0;
+    if (bk) evAt = 0;  // the bracket with this result in it
+  }
+  const raceOn = ph === 'racing' || ph === 'countdown';
+  if (raceOn && lastPhase !== ph && ph === 'countdown') for (const t of T.values()) { t.prev = 0; t.moveUntil = 0; }  // a new race: no arrows from the last one
+  lastPhase = ph;
+  // the race just flown stays on screen under up next until the next countdown (as on the Race day overlay)
+  const nx = upNext() || casualNext();
+  const after = !!nx && r.id && r.phase === 'confirmed' && ['finished', 'idle', 'video', 'gate', 'review', 'staging'].includes(ph);
+  // the final places stamped on the tiles: in review, and for a moment after confirming when nothing is up next
+  const result = ph === 'results' || (ph === 'finished' && now < resultUntil && r.phase === 'confirmed' && !after);
+  const racing = ph === 'racing' && r.running;
+  if (!result) resultSince = 0; else if (!resultSince) resultSince = now;
+  const table = result && now - resultSince > STAMPS_S * 1000;
+  const live = racing || result || (ph === 'racing' && r.id);  // tiles show the race
+  // which pilots: the race's (in it), else the pilots in the slots
+  const racers = live ? r.pilots.filter(p => p.in) : [];
+  const slots = live ? racers.map(p => p.slot) : st.slots.filter(s => s.used).map(s => s.slot);
+  let order = slots.slice().sort((a, b) => a - b);
+  if (live && !STABLE) {
+    const pos = s => { const p = racers.find(x => x.slot === s); return p && p.status === 'ok' ? p.position : 99 + s; };
+    order = slots.slice().sort((a, b) => pos(a) - pos(b));
+  }
+  // views over the tiles
+  if (ph === 'countdown' || (ph === 'racing' && now < goUntil)) {
+    $('#cd').className = 'panel cd' + (ph === 'racing' ? ' go' : '');
+    $('#cd b').textContent = ph === 'racing' ? 'GO' : 'Get ready';
+    showView('countdown');
+  } else if (table) {
+    const h = resultTable(r);
+    if (h !== resHtml) { resHtml = h; $('#res').innerHTML = h; }
+    showView('result');
+  } else if (ph === 'finished' && now >= resultUntil && now < bracketUntil && bracketHeats(st.ev).length) {  // a bracket heat: the bracket for a while
+    drawBracket(r.heat_id, 'Bracket');
+    showView('bracket');
+    nextSince = -1;  // then up next first
+  } else if (after) {
+    drawNext(nx, '#anext');
+    const h = resultTable(r);
+    if (h !== $('#ares').dataset.h) { $('#ares').dataset.h = h; $('#ares').innerHTML = h; }
+    fitAfter($('.after'));
+    nextSince = -1;
+    showView('after');
+  } else if (!live) {
+    const n = nx;
+    // a bracket heat up next (pilots not staging yet): up next and the bracket take turns
+    const staging = ['video', 'gate', 'review', 'staging'].includes(st.flow.phase);
+    if (!n || nextSince < 0 || (view !== 'next' && view !== 'bracket')) nextSince = now;
+    const turn = ((now - nextSince) / 1000) % (NEXT_TURN_S + BRACKET_TURN_S);
+    if (n && !staging && inBracket(n.heat.id) && turn >= NEXT_TURN_S) {
+      drawBracket(n.heat.id, 'Up next in the bracket');
+      showView('bracket');
+    } else {
+      if (n) drawNext(n);
+      showView(n ? 'next' : '');
+    }
+  } else showView('');
+  // the top strip
+  const lead = racers.filter(p => p.status === 'ok').sort((a, b) => a.position - b.position)[0];
+  const ev = st.ev?.event?.name || st.state?.heat?.event || '';
+  $('#t-k').textContent = live ? (r.event || ev) : ev;
+  $('#t-t').textContent = live ? r.heat || 'Race' : (st.state?.heat?.label || st.state?.casual?.label || '');
+  setClock(r.elapsed_s || 0, racing);
+  const left = r.time_s - nowEl();
+  $('#t-p').textContent = !live ? '' : result ? 'Result' : r.mode === 'laps' ? `Lap ${Math.min((lead?.laps || 0) + 1, r.laps_target)} / ${r.laps_target}`
+    : (r.mode === 'practice' || r.mode === 'unlimited') ? 'Practice' : left > 0 ? `${clock(left).replace(/\.\d$/, '')} left` : 'Final lap';
+  $('#t-v').textContent = result && r.phase === 'review' ? 'provisional' : '';
+  // the video: one connection for the pilots on screen
+  const sig = order.slice().sort((a, b) => a - b).join(',');
+  if (sig !== feedSig) {
+    feedSig = sig;
+    feed?.close();
+    feed = order.length ? video(order.slice().sort((a, b) => a - b), s => T.get(s)?.cv) : null;
+  }
+  for (const s of order) tile(s);
+  for (const [s, t] of T) if (!order.includes(s)) { t.el.remove(); T.delete(s); }
+  const L = layout(order.length), u = L.length ? L[0].h / 100 : 1;
+  order.forEach((s, i) => {
+    const t = T.get(s), box = L[i], p = racers.find(x => x.slot === s), sl = st.slots.find(x => x.slot === s) || {};
+    Object.assign(t.el.style, {left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px'});
+    t.el.style.setProperty('--u', u + 'px');
+    const ok = p && p.status === 'ok', pos = ok ? p.position : 0;
+    // position changes during the race: an arrow for a few seconds
+    if (racing && ok && t.prev && pos !== t.prev && pos && now > 2500) { t.move = t.prev - pos; t.moveUntil = now + 4000; }  // not while the page is still loading
+    if (racing && ok) t.prev = pos;
+    t.el.className = 'tile' + (live && pos ? ` p${pos}` : '') + (live && pos === 1 && p.laps > 0 ? ' lead' : '');
+    t.q('.nosig').classList.toggle('hidden', !!sl.live || !sl.used);
+    t.q('.pos').classList.toggle('hidden', !live || !p);
+    t.q('.pos').textContent = !p ? '' : ok ? pos : p.status.toUpperCase();
+    const mv = t.q('.move'), showMove = now < t.moveUntil && t.move;
+    mv.className = 'move' + (showMove ? ' on ' + (t.move > 0 ? 'up' : 'down') : '');
+    if (showMove) mv.textContent = (t.move > 0 ? '▲' : '▼') + Math.abs(t.move);
+    mv.style.left = `calc(3% + ${t.q('.pos').offsetWidth}px + ${u * 1.2}px)`;
+    t.q('.nm').textContent = p?.name || sl.name || '';
+    t.q('.ch').textContent = sl.channel || p?.channel || '';
+    // lap and the lap being flown
+    const lap = t.q('.lap');
+    lap.classList.toggle('hidden', !live || !p);
+    if (p) {
+      const n = counted(p).length, fin = p.finished;
+      lap.classList.toggle('done', fin);
+      const label = !n ? 'START' : r.mode === 'laps' ? (fin ? `${r.laps_target}/${r.laps_target} ✓` : `LAP ${Math.min(p.laps + 1, r.laps_target)}/${r.laps_target}`) : `LAP ${p.laps + (fin ? 0 : 1)}`;
+      $('b', lap).textContent = label;
+      t.lastPass = n ? counted(p).at(-1) : null;
+      t.timing = racing && n > 0 && !fin && p.status === 'ok';
+      if (!t.timing) $('.cur', lap).textContent = fin && r.mode === 'laps' ? secs(p.finish_s + (p.penalty_s || 0)) : '';
+    } else t.timing = false;
+    const stat = (k, v) => { const e = t.q(`[data-k="${k}"]`); e.innerHTML = v ? `<small>${v[0]}</small>${v[1]}` : ''; };
+    stat('last', live && p?.last_s > 0 ? ['last', secs(p.last_s)] : null);
+    stat('best', live && p?.best_s > 0 ? ['best', secs(p.best_s)] : null);
+    stat('gap', live && p ? gapOf(p, lead, r) : null);
+    // the final place: stamped after the race, or as each pilot finishes a first-to-N race
+    const stamp = t.q('.stamp');
+    const stampOn = p && ((result && (r.mode !== 'practice')) || (racing && p.finished && r.mode === 'laps') || (live && p.status !== 'ok'));
+    stamp.className = 'stamp' + (stampOn ? ' on' : '') + (p && p.status !== 'ok' ? ' out' : pos <= 3 ? ` s${pos}` : '');
+    if (stampOn) stamp.innerHTML = p.status !== 'ok' ? p.status.toUpperCase() : `${ord(pos).toUpperCase()}<small>${result ? (r.phase === 'review' ? 'PROVISIONAL' : 'FINAL') : 'FINISHED'}</small>`;
+  });
+}
+// the clocks: the race clock and each tile's lap timer count every frame
+(function tick() {
+  const e = nowEl();
+  $('#t-c').textContent = view === '' && (st.flow.phase === 'racing' || st.race.phase === 'review' || st.race.phase === 'confirmed') && st.race.id ? clock(e) : '';
+  for (const t of T.values()) if (t.timing && t.lastPass != null) t.q('.lap .cur').textContent = Math.max(0, e - t.lastPass).toFixed(1);
+  requestAnimationFrame(tick);
+})();
+
+// loads overlap (a timer + every event): an older answer arriving after a newer one is dropped, never drawn.
+// When the flow or race phase moves on (a result confirmed, a race started), the event is fetched again before
+// drawing, so a view never shows a moment on old event data and then jumps (the bracket redrawn, up next flipping).
+let evAt = 0, seq = 0, drawn = 0, phaseSig = '';
+async function load(full) {
+  const my = ++seq;
+  const [flow, race, slots] = await Promise.all([get('/api/flow'), get('/api/race'), get('/api/slots')]);
+  const sig = `${flow.phase}|${race.id}|${race.phase}`;
+  let state = st.state, ev = st.ev;
+  if (full || sig !== phaseSig || !state || performance.now() - evAt > (view === 'bracket' ? 2000 : 5000)) {
+    state = await get('/api/state');
+    ev = state.heat ? await get(`/api/events/${state.heat.event_id}`) : null;
+    if (my > drawn) evAt = performance.now();
+  }
+  if (my <= drawn) { if (ev !== st.ev) evAt = 0; return; }  // a newer load drew first, maybe on older event data: fetch it again next time
+  drawn = my; phaseSig = sig;
+  Object.assign(st, {flow, race, slots, state, ev});
+  render();
+}
+every(250, () => load(false));
+addEventListener('resize', () => { bkHtml = ''; render(); });
+events(e => {
+  if (e.type === 'pass') { const f = T.get(e.slot)?.q('.flash'); if (f) { f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); } }
+  load(['heat', 'league', 'flow', 'casual'].includes(e.type)).catch(() => {});
+});
+</script>
+</body>
+</html>
