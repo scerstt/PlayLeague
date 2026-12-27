@@ -384,7 +384,7 @@ Thank you to [gilankpam](https://github.com/gilankpam) (kepyur), [snokvist](http
 the adapter's raw signal), [OpenIPC](https://github.com/OpenIPC) (devourer), [Auburn](https://github.com/Auburn) (fpvDROID) and
 [Uncle-Wade](https://github.com/Uncle-Wade), who brought fpvDROID's steady fields in a weak signal to Play RX.
 The fast adapter start, the quicker reconnects and the fewer stream restarts come from Uncle-Wade's own fork, and the macOS build
-fixes in 0.9.3.84 from [endymuhardin](https://github.com/endymuhardin).
+fixes in 0.9.3.85 from [endymuhardin](https://github.com/endymuhardin).
 
 Play League is free software under the **GNU General Public License, version 2** ([LICENSE](LICENSE)), as required by
 wifi-sdr and devourer, which it is built on. It comes with no warranty. Built with:

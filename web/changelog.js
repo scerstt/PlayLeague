@@ -23,12 +23,14 @@ export const SHIPPED = {
 };
 
 export const LOG = [
-  {v: '0.9.3.84', d: '2026-12-27', c: [
+  {v: '0.9.3.85', d: '2026-12-27', c: [
     ['new', 'Timing only: one adapter can time 4 pilots at once, on F1, F2, F3 and F4. Turn on Everyone on one adapter in Settings → Receivers, or on the phone page under More, and races of 2 to 4 pilots get channels that fit.', 'league'],  // @league-line
     ['fixed', 'Lap timing no longer misses every lap of a quad that is switched on after the gate has settled, or that changes channel. A quad parked in the start gate gets its start counted.', 'league'],  // @league-line
     ['new', 'Linux PCs: Play League is an app with its own window, in the applications menu, and starts with video. The installer works on Fedora and Arch too, and there is an uninstaller. A Raspberry Pi still runs as a lap timer you open on your phone.', 'league'],  // @league-line
     ['better', 'Mac and Linux: step-by-step install guides with troubleshooting, and one source download for both. On a Mac, --install puts the app in Applications.', 'league'],  // @league-line
     ['better', 'Windows and Mac: when another program already has the adapter, the Log page says so, instead of talking about a Linux setting.'],
+    ['better', 'Mac: the window is never bigger than the screen, so the menu is always in view on a small MacBook.'],
+    ['fixed', 'Linux: it builds on Debian 12 and Ubuntu 22.04, whose compilers are older.'],
     ['fixed', 'Mac: the last versions did not build, and crashed as they started or quit. Thanks to [endymuhardin](https://github.com/endymuhardin), who found the causes and fixed them.'],
     ['fixed', 'Raspberry Pi and Linux: the last versions did not build with newer compilers, or stopped as they started. Thanks to [Uncle-Wade](https://github.com/Uncle-Wade) for the start fix.'],
   ]},

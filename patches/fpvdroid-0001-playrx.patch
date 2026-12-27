@@ -244,3 +244,15 @@ index 5a6acd3..fe7fa2f 100644
  };
  
  // The picture switches: one value, given to a FrontEnd when it is made and changed with set_picture(). A new set
+diff --git a/native/dsp/frame_comb.h b/native/dsp/frame_comb.h
+--- a/native/dsp/frame_comb.h
++++ b/native/dsp/frame_comb.h
+@@ -13,6 +13,8 @@
+ // there for the next.
+ // PAL's subcarrier turns over in two frames, not one, and that is not done.
+ #pragma once
++#include <stddef.h>  // size_t: GCC 12 (Debian 12) does not get it from <vector>
++
+ #include <vector>
+ 
+ namespace kp {

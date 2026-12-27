@@ -13,6 +13,8 @@
 // there for the next.
 // PAL's subcarrier turns over in two frames, not one, and that is not done.
 #pragma once
+#include <stddef.h>  // size_t: GCC 12 (Debian 12) does not get it from <vector>
+
 #include <vector>
 
 namespace kp {

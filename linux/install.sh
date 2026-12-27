@@ -81,6 +81,10 @@ if command -v apt-get >/dev/null 2>&1; then
   if [ "$PI" = 1 ]; then   # the field hotspot
     sudo apt-get install -y -qq nftables dnsmasq-base iw hostapd rfkill >>"$LOG" 2>&1 || fail "apt-get install (field Wi-Fi)"
   fi
+  # the radio code needs GCC 12 or newer; Ubuntu 22.04's own is 11, with 12 next to it in its packages
+  if [ "$(g++ -dumpversion | cut -d. -f1)" -lt 12 ] && ! command -v g++-12 >/dev/null 2>&1; then
+    sudo apt-get install -y -qq gcc-12 g++-12 >>"$LOG" 2>&1 || fail "installing GCC 12"
+  fi
   [ "$WINDOW" = 1 ] && { sudo apt-get install -y -qq libwebkit2gtk-4.1-dev >>"$LOG" 2>&1 || WINDOW=0; }
 elif command -v dnf >/dev/null 2>&1; then
   sudo dnf install -y gcc-c++ make cmake ninja-build pkgconf-pkg-config libusb1-devel turbojpeg-devel sqlite-devel vim-common \
@@ -150,11 +154,21 @@ TARGETS="PlayLeague"
 FLAGS=""
 [ -n "$CPU" ] && FLAGS="-mcpu=$CPU"
 say "   ${MODEL:-$(uname -m)}; compiling for ${CPU:-this kind of processor} with $JOBS job(s)"
+COMPILER=""
+if [ -z "${CXX:-}" ] && [ "$(g++ -dumpversion 2>/dev/null | cut -d. -f1)" -lt 12 ] 2>/dev/null; then
+  for v in 14 13 12; do
+    command -v "g++-$v" >/dev/null 2>&1 && command -v "gcc-$v" >/dev/null 2>&1 || continue
+    COMPILER="-DCMAKE_C_COMPILER=gcc-$v -DCMAKE_CXX_COMPILER=g++-$v"
+    say "   with GCC $v (this system's own is older than 12)"
+    break
+  done
+  [ -n "$COMPILER" ] || fail "this needs GCC 12 or newer: install g++-12 (or newer), then run this again"
+fi
 WIN_OPT=OFF
 [ "$WINDOW" = 1 ] && WIN_OPT=ON
 # shellcheck disable=SC2086
 cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS="$FLAGS" -DCMAKE_CXX_FLAGS="$FLAGS" \
-  -DARX_LINUX_WINDOW=$WIN_OPT $CCACHE >>"$LOG" 2>&1 || fail "cmake"
+  -DARX_LINUX_WINDOW=$WIN_OPT $COMPILER $CCACHE >>"$LOG" 2>&1 || fail "cmake"
 START=$(date +%s)
 # shellcheck disable=SC2086
 ninja -C build/linux -j "$JOBS" $TARGETS 2>&1 | tee -a "$LOG" | grep -E "^\[[0-9]+/[0-9]+\]" | awk 'NR % 10 == 0 {print "   " $1}'

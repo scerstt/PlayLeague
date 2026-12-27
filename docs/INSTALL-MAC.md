@@ -95,7 +95,7 @@ tar xzf ~/Downloads/playleague-source-*.tar.gz
 ls -d ~/playleague-source-*
 ```
 
-The last line shows the folder, e.g. `/Users/you/playleague-source-0.9.3.84`. (Double-clicking the archive in
+The last line shows the folder, e.g. `/Users/you/playleague-source-0.9.3.85`. (Double-clicking the archive in
 Finder also works; it unpacks into Downloads. Then use that folder below.)
 
 **Or with git** (for developers; the Command Line Tools include git):
@@ -156,7 +156,7 @@ stay. The old source folder can be deleted.
 
 1. Quit Play League and drag **Applications → Play League** to the Bin.
 2. Your pilots, results and settings (optional; this cannot be undone, **Settings → Backup** makes a copy first): `rm -rf ~/Library/Application\ Support/Play\ League`
-3. The source folder (e.g. `rm -rf ~/playleague-source-0.9.3.84`, with your version).
+3. The source folder (e.g. `rm -rf ~/playleague-source-0.9.3.85`, with your version).
 4. The Homebrew packages, only if nothing else uses them: `brew uninstall ninja libusb jpeg-turbo`
    (cmake and pkg-config are often used by other things: keep them unless you know).
 

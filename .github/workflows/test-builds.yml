@@ -36,7 +36,7 @@ jobs:
       - name: The simulator, with video
         run: |
           mkdir -p rec shots && build/linux/gen_testsignal rec/sim_R1 --mhz 5658 --label R1 --frames 5
-          PICTURE=1 SHOT= bash scripts/smoke-test.sh build/linux/play-league-sim --headless --sim rec/sim_R1.cs16
+          PICTURE=1 SHOT= bash scripts/smoke-test.sh build/linux/play-league-sim --headless --sim-adapters 1 --sim rec/sim_R1.cs16
       - name: The installed app and its window
         run: |
           sudo apt-get install -y -qq xvfb imagemagick desktop-file-utils >/dev/null
@@ -80,8 +80,10 @@ jobs:
           sudo -u tester bash -c 'bash scripts/get-kepyur.sh && bash linux/install.sh --sim'
       - name: The simulator, with video, and the installed app
         run: |
+          # a container may not raise a thread's priority, and then refuses the user's next login (a real PC may)
+          rm -f /etc/security/limits.d/90-play-league.conf
           sudo -u tester bash -ec 'mkdir -p rec && build/linux/gen_testsignal rec/sim_R1 --mhz 5658 --label R1 --frames 5
-          PICTURE=1 bash scripts/smoke-test.sh build/linux/play-league-sim --headless --sim rec/sim_R1.cs16
+          PICTURE=1 bash scripts/smoke-test.sh build/linux/play-league-sim --headless --sim-adapters 1 --sim rec/sim_R1.cs16
           bash scripts/smoke-test.sh /opt/play-league/play-league --headless'
 
   mac:
@@ -105,7 +107,7 @@ jobs:
           mkdir -p rec shots && build/mac.noindex/gen_testsignal rec/sim_R1 --mhz 5658 --label R1 --frames 5
           OK=0
           PICTURE=1 SHOT=shots/mac-sim.png QUIT="osascript -e 'tell application \"Play League Sim\" to quit'" bash scripts/smoke-test.sh \
-            "build/mac.noindex/apps/Play League Sim.app/Contents/MacOS/Play League Sim" --sim "$PWD/rec/sim_R1.cs16" || OK=1
+            "build/mac.noindex/apps/Play League Sim.app/Contents/MacOS/Play League Sim" --sim-adapters 1 --sim "$PWD/rec/sim_R1.cs16" || OK=1
           SHOT=shots/mac.png QUIT="osascript -e 'tell application \"Play League\" to quit'" bash scripts/smoke-test.sh \
             "/Applications/Play League.app/Contents/MacOS/Play League" || OK=1
           sleep 3; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i "play league" && { echo "it crashed"; OK=1; }

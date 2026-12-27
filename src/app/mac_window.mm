@@ -64,7 +64,15 @@ void mac_window_setup(void *nswindow, const char *product) {
   if (NSWindow *w = (__bridge NSWindow *)nswindow) {
     w.minSize = NSMakeSize(900, 600);
     w.collectionBehavior |= NSWindowCollectionBehaviorFullScreenPrimary;
-    [w center];
+    // no bigger than the screen (a small MacBook): the page's menu would be past its edge
+    if (NSScreen *s = w.screen ?: NSScreen.mainScreen) {
+      const NSRect v = s.visibleFrame;
+      NSRect f = w.frame;
+      f.size.width = MIN(f.size.width, v.size.width);
+      f.size.height = MIN(f.size.height, v.size.height);
+      f.origin = NSMakePoint(NSMidX(v) - f.size.width / 2, NSMidY(v) - f.size.height / 2);
+      [w setFrame:f display:YES];
+    }
   }
   [NSApp activateIgnoringOtherApps:YES];
 }
